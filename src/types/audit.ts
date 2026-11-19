@@ -1,0 +1,36 @@
+export type AuditStatus =
+    | "idle"
+    | "extracting"
+    | "checking"
+    | "scanning"
+    | "synthesizing"
+    | "done";
+
+export type Audit = {
+    company: string;
+    role: string;
+    domain: string;
+    email: string;
+    actualDomain: string;
+    registered: string;
+    score: number;
+    risk: string;
+    mismatch: boolean;
+};
+
+export type Source = {
+    title: string;
+    url: string;
+    source: string;
+    snippet: string;
+};
+
+export type AuditRecord = {
+    id: string;
+    value: {
+        company: string;
+        role: string;
+        score: number;
+        created_at: string;
+    };
+};

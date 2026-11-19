@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Header from "@/components/layout/Header";
+import Footer from "@/components/layout/Footer";
+import HeroIntro from "@/components/hero/HeroIntro";
+import AuditForm from "@/components/audit/AuditForm";
+import ScoreSummary from "@/components/results/ScoreSummary";
+import DomainMismatchTable from "@/components/results/DomainMismatchTable";
+import SourceCitations from "@/components/results/SourceCitations";
+import PipelineSteps from "@/components/results/PipelineSteps";
+import ExtractedEntities from "@/components/results/ExtractedEntities";
+import NextSteps from "@/components/results/NextSteps";
+import HowItWorksModal from "@/components/modals/HowItWorksModal";
+import { getMockAudit, mockSources } from "@/data/mockAudit";
+import type { Audit, AuditStatus } from "@/types/audit";
+
+export default function HomePage() {
+    const [tabIndex, setTabIndex] = useState(0);
+    const [url, setUrl] = useState("");
+    const [text, setText] = useState("");
+    const [hasScreenshot, setHasScreenshot] = useState(false);
+    const [status, setStatus] = useState<AuditStatus>("idle");
+    const [audit, setAudit] = useState<Audit | null>(null);
+    const [isHowOpen, setIsHowOpen] = useState(false);
+
+    const resultsRef = useRef<HTMLElement>(null);
+    const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+    useEffect(() => {
+        const pending = timers.current;
+
+        return () => pending.forEach(clearTimeout);
+    }, []);
+
+    function handleSubmit() {
+        let input = "";
+
+        if (tabIndex === 0) {
+            input = url;
+        } else if (tabIndex === 1) {
+            input = text;
+        } else if (hasScreenshot) {
+            input = "screenshot-upload";
+        }
+
+        if (!input.trim()) {
+            return;
+        }
+
+        const result = getMockAudit(input);
+
+        setStatus("extracting");
+        timers.current.push(
+            setTimeout(() => setStatus("checking"), 900),
+            setTimeout(() => setStatus("scanning"), 1900),
+            setTimeout(() => setStatus("synthesizing"), 2900),
+            setTimeout(() => {
+                setAudit(result);
+                setStatus("done");
+                setTimeout(
+                    () =>
+                        resultsRef.current?.scrollIntoView({
+                            behavior: "smooth",
+                        }),
+                    100
+                );
+            }, 3900)
+        );
+    }
+
+    function handleReset() {
+        setStatus("idle");
+        setAudit(null);
+        setUrl("");
+        setText("");
+        setHasScreenshot(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    return (
+        <div className="min-h-screen bg-[var(--bg)] overflow-x-clip">
+            <Header
+                onOpenHowItWorks={() => setIsHowOpen(true)}
+            />
+            <main className="mx-auto max-w-[1160px] px-6 sm:px-8">
+                <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 pt-14 sm:pt-20 pb-12">
+                    <HeroIntro />
+                    <AuditForm
+                        tabIndex={tabIndex}
+                        onTabChange={setTabIndex}
+                        url={url}
+                        onUrlChange={setUrl}
+                        text={text}
+                        onTextChange={setText}
+                        hasScreenshot={hasScreenshot}
+                        onScreenshotChange={setHasScreenshot}
+                        status={status}
+                        onSubmit={handleSubmit}
+                    />
+                </div>
+                {status === "done" && audit && (
+                    <section
+                        ref={resultsRef}
+                        className="border-t border-[var(--border)]"
+                    >
+                        <div className="py-10 sm:py-14 grid lg:grid-cols-[1fr_300px] gap-12">
+                            <div>
+                                <ScoreSummary
+                                    score={audit.score}
+                                    risk={audit.risk}
+                                />
+                                <DomainMismatchTable audit={audit} />
+                                <SourceCitations sources={mockSources} />
+                                <PipelineSteps />
+                            </div>
+                            <div className="lg:sticky lg:top-[88px] self-start">
+                                <ExtractedEntities
+                                    audit={audit}
+                                    tabIndex={tabIndex}
+                                    onReset={handleReset}
+                                />
+                                <NextSteps />
+                            </div>
+                        </div>
+                    </section>
+                )}
+                <Footer />
+            </main>
+            <HowItWorksModal
+                open={isHowOpen}
+                onClose={() => setIsHowOpen(false)}
+            />
+        </div>
+    );
+}
