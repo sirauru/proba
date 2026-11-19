@@ -19,6 +19,7 @@ type AuditFormProps = {
     onScreenshotChange: (value: boolean) => void;
     status: AuditStatus;
     onSubmit: () => void;
+    error: string;
 };
 
 const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
@@ -35,6 +36,7 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
  * @param {Function} onScreenshotChange - Receives true or false
  * @param {string} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
  * @param {Function} onSubmit - Starts the audit
+ * @param {string} error - Message shown under the button, empty hides it
  */
 export default function AuditForm({
     tabIndex,
@@ -47,6 +49,7 @@ export default function AuditForm({
     onScreenshotChange,
     status,
     onSubmit,
+    error,
 }: AuditFormProps) {
     const isBusy = status !== "idle" && status !== "done";
 
@@ -150,6 +153,14 @@ export default function AuditForm({
                         Takes ~12 seconds, cross-checks 6 sources. No signup
                         required.
                     </p>
+                    {error && (
+                        <p
+                            role="alert"
+                            className="mt-2.5 text-center text-[12px] text-red-600"
+                        >
+                            {error}
+                        </p>
+                    )}
                 </div>
             </div>
             <p className="mt-4 flex items-center gap-2 text-[11px] text-[var(--text-tertiary)] px-1">

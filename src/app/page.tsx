@@ -12,8 +12,10 @@ import PipelineSteps from "@/components/results/PipelineSteps";
 import ExtractedEntities from "@/components/results/ExtractedEntities";
 import NextSteps from "@/components/results/NextSteps";
 import HowItWorksModal from "@/components/modals/HowItWorksModal";
-import { getMockAudit, mockSources } from "@/data/mockAudit";
-import type { Audit, AuditStatus } from "@/types/audit";
+import { requestAudit } from "@/lib/auditClient";
+import type { Audit, AuditMode, AuditStatus, Source } from "@/types/audit";
+
+const modes: AuditMode[] = ["url", "text", "screenshot"];
 
 export default function HomePage() {
     const [tabIndex, setTabIndex] = useState(0);
@@ -22,6 +24,8 @@ export default function HomePage() {
     const [hasScreenshot, setHasScreenshot] = useState(false);
     const [status, setStatus] = useState<AuditStatus>("idle");
     const [audit, setAudit] = useState<Audit | null>(null);
+    const [sources, setSources] = useState<Source[]>([]);
+    const [error, setError] = useState("");
     const [isHowOpen, setIsHowOpen] = useState(false);
 
     const resultsRef = useRef<HTMLElement>(null);
@@ -33,7 +37,7 @@ export default function HomePage() {
         return () => pending.forEach(clearTimeout);
     }, []);
 
-    function handleSubmit() {
+    async function handleSubmit() {
         let input = "";
 
         if (tabIndex === 0) {
@@ -48,25 +52,42 @@ export default function HomePage() {
             return;
         }
 
-        const result = getMockAudit(input);
-
+        setError("");
         setStatus("extracting");
         timers.current.push(
             setTimeout(() => setStatus("checking"), 900),
             setTimeout(() => setStatus("scanning"), 1900),
-            setTimeout(() => setStatus("synthesizing"), 2900),
-            setTimeout(() => {
-                setAudit(result);
-                setStatus("done");
-                setTimeout(
-                    () =>
-                        resultsRef.current?.scrollIntoView({
-                            behavior: "smooth",
-                        }),
-                    100
-                );
-            }, 3900)
+            setTimeout(() => setStatus("synthesizing"), 2900)
         );
+
+        const minimumWait = new Promise((resolve) => {
+            timers.current.push(setTimeout(resolve, 3900));
+        });
+
+        try {
+            const [result] = await Promise.all([
+                requestAudit({ mode: modes[tabIndex], input }),
+                minimumWait,
+            ]);
+
+            setAudit(result.audit);
+            setSources(result.sources);
+            setStatus("done");
+            setTimeout(
+                () =>
+                    resultsRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                    }),
+                100
+            );
+        } catch (caught) {
+            timers.current.forEach(clearTimeout);
+            timers.current = [];
+            setStatus("idle");
+            setError(
+                caught instanceof Error ? caught.message : "Audit failed. Try again."
+            );
+        }
     }
 
     function handleReset() {
@@ -97,6 +118,7 @@ export default function HomePage() {
                         onScreenshotChange={setHasScreenshot}
                         status={status}
                         onSubmit={handleSubmit}
+                        error={error}
                     />
                 </div>
                 {status === "done" && audit && (
@@ -111,7 +133,7 @@ export default function HomePage() {
                                     risk={audit.risk}
                                 />
                                 <DomainMismatchTable audit={audit} />
-                                <SourceCitations sources={mockSources} />
+                                <SourceCitations sources={sources} />
                                 <PipelineSteps />
                             </div>
                             <div className="lg:sticky lg:top-[88px] self-start">

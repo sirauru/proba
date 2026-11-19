@@ -34,3 +34,15 @@ export type AuditRecord = {
         created_at: string;
     };
 };
+
+export type AuditMode = "url" | "text" | "screenshot";
+
+export type AuditRequest = {
+    mode: AuditMode;
+    input: string;
+};
+
+export type AuditResponse = {
+    audit: Audit;
+    sources: Source[];
+};
