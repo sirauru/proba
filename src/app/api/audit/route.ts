@@ -1,19 +1,26 @@
 import { NextResponse } from "next/server";
 import { AuditError } from "@/lib/auditError";
+import { extractJobDetails } from "@/lib/extractJob";
 import { readJobUrl } from "@/lib/jina";
 import { getMockAudit, mockSources } from "@/data/mockAudit";
-import type { AuditMode, AuditRequest, AuditResponse } from "@/types/audit";
+import type {
+    Audit,
+    AuditMode,
+    AuditRequest,
+    AuditResponse,
+} from "@/types/audit";
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
+const MAX_TEXT_CHARS = 15000;
 const validModes: string[] = ["url", "text", "screenshot"];
 
 /*
- * DOCU: Gets the job text for the chosen input mode.
+ * DOCU: Gets the job text for the chosen input mode
  * @param {AuditMode} mode - url, text, or screenshot
  * @param {string} input - Link or pasted text
  * @returns {Promise<string>} - Plain job text
- * @throws {AuditError} - When a link cannot be read
+ * @throws {AuditError} - When a link cannot be read, or the mode is screenshot
  */
 async function getJobText(mode: AuditMode, input: string): Promise<string> {
     if (mode === "url") {
@@ -21,16 +28,20 @@ async function getJobText(mode: AuditMode, input: string): Promise<string> {
     }
 
     if (mode === "text") {
-        return input;
+        return input.slice(0, MAX_TEXT_CHARS);
     }
 
-    return "";
+    throw new AuditError(
+        "INVALID_INPUT",
+        "Screenshot audits are not available yet.",
+        501
+    );
 }
 
 /*
- * DOCU: Runs an audit
+ * DOCU: Reads the job text, extracts the job details, and returns the audit with its sources
  * @param {Request} request - JSON body shaped as { mode, input }
- * @returns {Promise<NextResponse>} - 200 with { audit, sources, debug }, or an error with { error, code }
+ * @returns {Promise<NextResponse>} - 200 with { audit, sources, details }, or an error with { error, code }
  */
 export async function POST(request: Request) {
     let body: Partial<AuditRequest>;
@@ -62,13 +73,18 @@ export async function POST(request: Request) {
 
     try {
         const jobText = await getJobText(body.mode, input);
+        const details = await extractJobDetails(jobText);
+        const audit: Audit = {
+            ...getMockAudit(jobText),
+            company: details.company,
+            role: details.role,
+            email: details.email,
+            actualDomain: details.website || details.email.split("@")[1] || "",
+        };
         const response: AuditResponse = {
-            audit: getMockAudit(input),
+            audit,
             sources: mockSources,
-            debug: {
-                textLength: jobText.length,
-                preview: jobText.slice(0, 300),
-            },
+            details,
         };
 
         return NextResponse.json(response);

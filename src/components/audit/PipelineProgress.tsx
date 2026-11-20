@@ -17,18 +17,18 @@ const progressWidths: Record<string, string> = {
 const steps = [
     {
         running: "Extracting company, role, and domain...",
-        finished: "Extracted company:",
-        detail: "BDO Unibank • Role: Customer Service • Domain: bdo.com.ph",
+        finished: "Extracted company, role, and domain",
+        detail: "",
     },
     {
         running: "Checking domain registration...",
-        finished: "Checked domain registration:",
-        detail: "bdo-careers.site • WHOIS, DNS, SSL",
+        finished: "Checked domain registration",
+        detail: "",
     },
     {
         running: "Scanning Reddit, Glassdoor, Indeed discussions...",
-        finished: "Scanned Reddit, Glassdoor, Indeed discussions:",
-        detail: "6 sources found",
+        finished: "Scanned Reddit, Glassdoor, Indeed discussions",
+        detail: "",
     },
     {
         running: "Synthesizing Trust & Safety Score with source citations...",

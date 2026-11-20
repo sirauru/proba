@@ -5,7 +5,30 @@ const READER_URL = "https://r.jina.ai/";
 const MAX_CHARS = 15000;
 const MIN_CHARS = 200;
 const WALL_PATTERN =
-    /authwall|log in or sign up|sign in to (view|see|continue)|join linkedin|you must be (logged|signed) in/i;
+    /authwall|log in or sign up|sign in to (view|see|continue)|join linkedin|you must be (logged|signed) in|attention required|just a moment|why have i been blocked|requiring captcha|verify you are (a )?human|enable javascript and cookies/i;
+const TARGET_ERROR_PATTERN = /target url returned error (401|403|407|429|451)/i;
+
+const TRACKING_PARAM =
+    /^(utm_|ref$|origin$|pos$|sol$|trk|tracking|fbclid$|gclid$)/i;
+
+/*
+ * DOCU: Removes the hash and tracking parameters from a job link, so the reader gets a stable address
+ * @param {URL} url - Parsed job link
+ * @returns {string} - Link without hash and tracking parameters
+ */
+function cleanJobUrl(url: URL): string {
+    const cleaned = new URL(url.href);
+
+    cleaned.hash = "";
+
+    for (const key of [...cleaned.searchParams.keys()]) {
+        if (TRACKING_PARAM.test(key)) {
+            cleaned.searchParams.delete(key);
+        }
+    }
+
+    return cleaned.href;
+}
 
 /*
  * DOCU: Loads a job link through Jina Reader and returns the page as plain text
@@ -35,7 +58,7 @@ export async function readJobUrl(value: string): Promise<string> {
     let response: Response;
 
     try {
-        response = await fetch(`${READER_URL}${url.href}`, {
+        response = await fetch(`${READER_URL}${cleanJobUrl(url)}`, {
             headers: { Accept: "text/plain" },
             signal: AbortSignal.timeout(20000),
         });
@@ -64,7 +87,9 @@ export async function readJobUrl(value: string): Promise<string> {
     }
 
     const text = (await response.text()).trim();
-    const looksLikeWall = text.length < 3000 && WALL_PATTERN.test(text);
+    const looksLikeWall =
+        TARGET_ERROR_PATTERN.test(text.slice(0, 500)) ||
+        (text.length < 3000 && WALL_PATTERN.test(text));
 
     if (text.length < MIN_CHARS || looksLikeWall) {
         throw new AuditError(

@@ -46,15 +46,19 @@ export type AuditErrorCode =
     | "INVALID_INPUT"
     | "INVALID_URL"
     | "BLOCKED"
-    | "FETCH_FAILED";
+    | "FETCH_FAILED"
+    | "NO_JOB_FOUND"
+    | "AI_FAILED";
 
-export type AuditDebug = {
-    textLength: number;
-    preview: string;
+export type JobDetails = {
+    company: string;
+    role: string;
+    email: string;
+    website: string;
 };
 
 export type AuditResponse = {
     audit: Audit;
     sources: Source[];
-    debug?: AuditDebug;
+    details: JobDetails;
 };
