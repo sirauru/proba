@@ -57,8 +57,22 @@ export type JobDetails = {
     website: string;
 };
 
+export type DomainCheck = {
+    domain: string;
+    registered: string;
+    ageDays: number | null;
+    isNewDomain: boolean;
+    emailDomain: string;
+    emailIsFree: boolean;
+    emailMatchesWebsite: boolean | null;
+    domainMatchesCompany: boolean | null;
+    lookalike: boolean;
+    flags: string[];
+};
+
 export type AuditResponse = {
     audit: Audit;
     sources: Source[];
     details: JobDetails;
+    domainCheck: DomainCheck;
 };

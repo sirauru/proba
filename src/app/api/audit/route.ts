@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { AuditError } from "@/lib/auditError";
+import { checkDomains } from "@/lib/domainCheck";
 import { extractJobDetails } from "@/lib/extractJob";
 import { readJobUrl } from "@/lib/jina";
 import { getMockAudit, mockSources } from "@/data/mockAudit";
@@ -74,17 +75,19 @@ export async function POST(request: Request) {
     try {
         const jobText = await getJobText(body.mode, input);
         const details = await extractJobDetails(jobText);
+        const domainCheck = await checkDomains(details);
         const audit: Audit = {
             ...getMockAudit(jobText),
             company: details.company,
             role: details.role,
             email: details.email,
-            actualDomain: details.website || details.email.split("@")[1] || "",
+            actualDomain: domainCheck.domain,
         };
         const response: AuditResponse = {
             audit,
             sources: mockSources,
             details,
+            domainCheck,
         };
 
         return NextResponse.json(response);
