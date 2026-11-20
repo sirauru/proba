@@ -42,7 +42,19 @@ export type AuditRequest = {
     input: string;
 };
 
+export type AuditErrorCode =
+    | "INVALID_INPUT"
+    | "INVALID_URL"
+    | "BLOCKED"
+    | "FETCH_FAILED";
+
+export type AuditDebug = {
+    textLength: number;
+    preview: string;
+};
+
 export type AuditResponse = {
     audit: Audit;
     sources: Source[];
+    debug?: AuditDebug;
 };

@@ -12,7 +12,7 @@ import PipelineSteps from "@/components/results/PipelineSteps";
 import ExtractedEntities from "@/components/results/ExtractedEntities";
 import NextSteps from "@/components/results/NextSteps";
 import HowItWorksModal from "@/components/modals/HowItWorksModal";
-import { requestAudit } from "@/lib/auditClient";
+import { AuditRequestError, requestAudit } from "@/lib/auditClient";
 import type { Audit, AuditMode, AuditStatus, Source } from "@/types/audit";
 
 const modes: AuditMode[] = ["url", "text", "screenshot"];
@@ -26,6 +26,7 @@ export default function HomePage() {
     const [audit, setAudit] = useState<Audit | null>(null);
     const [sources, setSources] = useState<Source[]>([]);
     const [error, setError] = useState("");
+    const [isBlocked, setIsBlocked] = useState(false);
     const [isHowOpen, setIsHowOpen] = useState(false);
 
     const resultsRef = useRef<HTMLElement>(null);
@@ -53,6 +54,7 @@ export default function HomePage() {
         }
 
         setError("");
+        setIsBlocked(false);
         setStatus("extracting");
         timers.current.push(
             setTimeout(() => setStatus("checking"), 900),
@@ -84,10 +86,21 @@ export default function HomePage() {
             timers.current.forEach(clearTimeout);
             timers.current = [];
             setStatus("idle");
+
+            if (caught instanceof AuditRequestError && caught.code === "BLOCKED") {
+                setIsBlocked(true);
+                return;
+            }
+
             setError(
                 caught instanceof Error ? caught.message : "Audit failed. Try again."
             );
         }
+    }
+
+    function handleUrlChange(value: string) {
+        setUrl(value);
+        setIsBlocked(false);
     }
 
     function handleReset() {
@@ -96,6 +109,7 @@ export default function HomePage() {
         setUrl("");
         setText("");
         setHasScreenshot(false);
+        setIsBlocked(false);
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -111,7 +125,7 @@ export default function HomePage() {
                         tabIndex={tabIndex}
                         onTabChange={setTabIndex}
                         url={url}
-                        onUrlChange={setUrl}
+                        onUrlChange={handleUrlChange}
                         text={text}
                         onTextChange={setText}
                         hasScreenshot={hasScreenshot}
@@ -119,6 +133,7 @@ export default function HomePage() {
                         status={status}
                         onSubmit={handleSubmit}
                         error={error}
+                        isBlocked={isBlocked}
                     />
                 </div>
                 {status === "done" && audit && (

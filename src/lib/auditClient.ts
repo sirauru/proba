@@ -1,10 +1,28 @@
-import type { AuditRequest, AuditResponse } from "@/types/audit";
+import type {
+    AuditErrorCode,
+    AuditRequest,
+    AuditResponse,
+} from "@/types/audit";
+
+export class AuditRequestError extends Error {
+    code?: AuditErrorCode;
+
+    /*
+     * DOCU: Error thrown when the API answers with a failure
+     * @param {string} message - Text safe to show to the visitor
+     * @param {AuditErrorCode} code - Short code the UI reacts to, such as BLOCKED
+     */
+    constructor(message: string, code?: AuditErrorCode) {
+        super(message);
+        this.code = code;
+    }
+}
 
 /*
  * DOCU: Sends an audit request to the API route
  * @param {AuditRequest} payload - Input mode and the input value
  * @returns {Promise<AuditResponse>} - Audit result with its sources
- * @throws {Error} - When the response is not ok, the message comes from the API
+ * @throws {AuditRequestError} - When the response is not ok, message and code come from the API
  */
 export async function requestAudit(
     payload: AuditRequest
@@ -17,7 +35,10 @@ export async function requestAudit(
     const data = await response.json().catch(() => null);
 
     if (!response.ok || !data) {
-        throw new Error(data?.error ?? "Audit failed. Try again.");
+        throw new AuditRequestError(
+            data?.error ?? "Audit failed. Try again.",
+            data?.code
+        );
     }
 
     return data;

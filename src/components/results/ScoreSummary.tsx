@@ -37,7 +37,7 @@ function getTone(score: number): { text: string; dot: string } {
 }
 
 /*
- * DOCU: Big score number, risk badge, and the findings list. Findings are sample data for now.
+ * DOCU: Big score number, risk badge, and the findings list
  * @param {number} score - Trust score from 0 to 100
  * @param {string} risk - Risk label, such as High Risk
  */

@@ -64,7 +64,7 @@ const legitAudit: Audit = {
 };
 
 /*
- * DOCU: Placeholder audit used until the real pipeline is built.
+ * DOCU: Builds an audit result from the input text.
  * Returns the scam sample for bank-like or short input, the legit sample otherwise.
  * @param {string} input - URL or pasted text from the form
  * @returns {object} - Audit result with company, role, domain, email, score, and risk

@@ -1,9 +1,11 @@
 "use client";
 
 import BlockedNotice from "./BlockedNotice";
+import { isBlockedUrl } from "@/lib/blockedPlatforms";
 
 type UrlPanelProps = {
     url: string;
+    isBlocked: boolean;
     onUrlChange: (value: string) => void;
     onPasteText: () => void;
     onUploadScreenshot: () => void;
@@ -12,17 +14,19 @@ type UrlPanelProps = {
 /*
  * DOCU: Job URL tab with paste button, quick links, and the blocked platform notice
  * @param {string} url - Current input value
+ * @param {boolean} isBlocked - True when the API reported a blocked platform
  * @param {Function} onUrlChange - Receives the new input value
  * @param {Function} onPasteText - Switches the form to the Paste Text tab
  * @param {Function} onUploadScreenshot - Switches the form to the Screenshot tab
  */
 export default function UrlPanel({
     url,
+    isBlocked,
     onUrlChange,
     onPasteText,
     onUploadScreenshot,
 }: UrlPanelProps) {
-    const isBlocked = url.includes("facebook.com/groups");
+    const showNotice = isBlocked || isBlockedUrl(url);
 
     async function handlePaste() {
         try {
@@ -57,7 +61,7 @@ export default function UrlPanel({
                 </button>
             </div>
             <BlockedNotice
-                show={isBlocked}
+                show={showNotice}
                 onPasteText={onPasteText}
                 onUploadScreenshot={onUploadScreenshot}
             />

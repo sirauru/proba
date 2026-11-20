@@ -8,8 +8,7 @@ type ScreenshotPanelProps = {
 };
 
 /*
- * DOCU: Screenshot tab with a drop zone. Visual placeholder only,
- * a click or drop marks a sample file as ready. Real file reading comes later.
+ * DOCU: Screenshot tab with a drop zone
  * @param {boolean} hasScreenshot - True when a screenshot is marked ready
  * @param {Function} onScreenshotChange - Receives true or false
  */

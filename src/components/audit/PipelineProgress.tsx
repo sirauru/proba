@@ -39,7 +39,6 @@ const steps = [
 
 /*
  * DOCU: Step list shown inside the audit card while the audit runs.
- * Steps appear one by one. Finished steps get a check, the running step gets a spinner.
  * @param {AuditStatus} status - Running stage, idle and done render nothing
  */
 export default function PipelineProgress({ status }: { status: AuditStatus }) {

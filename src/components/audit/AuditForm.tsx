@@ -20,6 +20,7 @@ type AuditFormProps = {
     status: AuditStatus;
     onSubmit: () => void;
     error: string;
+    isBlocked: boolean;
 };
 
 const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
@@ -37,6 +38,7 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
  * @param {string} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
  * @param {Function} onSubmit - Starts the audit
  * @param {string} error - Message shown under the button, empty hides it
+ * @param {boolean} isBlocked - True when the API reported a blocked platform
  */
 export default function AuditForm({
     tabIndex,
@@ -50,6 +52,7 @@ export default function AuditForm({
     status,
     onSubmit,
     error,
+    isBlocked,
 }: AuditFormProps) {
     const isBusy = status !== "idle" && status !== "done";
 
@@ -99,6 +102,7 @@ export default function AuditForm({
                             <UrlPanel
                                 url={url}
                                 onUrlChange={onUrlChange}
+                                isBlocked={isBlocked}
                                 onPasteText={() => onTabChange(1)}
                                 onUploadScreenshot={() => onTabChange(2)}
                             />
