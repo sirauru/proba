@@ -178,6 +178,7 @@ export default function HomePage() {
                                     score={audit.score}
                                     risk={audit.risk}
                                     findings={getFindings(domainCheck)}
+                                    sourceCount={sources.length}
                                 />
                                 <DomainMismatchTable
                                     details={details}

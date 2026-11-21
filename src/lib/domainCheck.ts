@@ -60,7 +60,7 @@ function domainName(domain: string): string {
  * @param {string} company - Company name as written in the post
  * @returns {string[]} - Words of three characters or more
  */
-function companyTokens(company: string): string[] {
+export function companyTokens(company: string): string[] {
     return company
         .toLowerCase()
         .replace(COMPANY_FILLER, " ")

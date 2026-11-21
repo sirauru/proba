@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { AuditError } from "@/lib/auditError";
 import { checkDomains } from "@/lib/domainCheck";
+import { findEvidence } from "@/lib/evidence";
 import { extractJobDetails } from "@/lib/extractJob";
 import { readJobUrl } from "@/lib/jina";
 import { extractFromScreenshot } from "@/lib/vision";
-import { getMockAudit, mockSources } from "@/data/mockAudit";
+import { getMockAudit } from "@/data/mockAudit";
 import type {
     Audit,
     AuditMode,
@@ -75,7 +76,10 @@ export async function POST(request: Request) {
 
     try {
         const details = await getJobDetails(body.mode, input);
-        const domainCheck = await checkDomains(details);
+        const [domainCheck, sources] = await Promise.all([
+            checkDomains(details),
+            findEvidence(details),
+        ]);
         const audit: Audit = {
             ...getMockAudit(`${details.company} ${details.role}`),
             company: details.company,
@@ -85,7 +89,7 @@ export async function POST(request: Request) {
         };
         const response: AuditResponse = {
             audit,
-            sources: mockSources,
+            sources,
             details,
             domainCheck,
         };

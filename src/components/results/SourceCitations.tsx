@@ -74,9 +74,15 @@ export default function SourceCitations({ sources }: { sources: Source[] }) {
                 Every claim links to live evidence. Verify it yourself. Exact
                 URLs returned by search, never just summarized claims.
             </p>
-            <ul className="mt-6 border border-[var(--border)] rounded-[12px] bg-[var(--surface)] divide-y divide-[var(--border)]">
-                {sourceItems}
-            </ul>
+            {sources.length > 0 ? (
+                <ul className="mt-6 border border-[var(--border)] rounded-[12px] bg-[var(--surface)] divide-y divide-[var(--border)]">
+                    {sourceItems}
+                </ul>
+            ) : (
+                <p className="mt-6 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] px-5 py-4 text-[13px] text-[var(--text-secondary)]">
+                    No public sources were found for this company.
+                </p>
+            )}
         </section>
     );
 }

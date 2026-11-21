@@ -135,8 +135,11 @@ async function pickModels(needsImages: boolean): Promise<string[]> {
         : preferredList;
     const others = ids.filter((id) => !preferredList.includes(id));
 
-    return [...preferred, ...others]
-        .filter((id) => !isCoolingDown(id))
+    const ordered = [...preferred, ...others];
+    const rested = ordered.filter((id) => !isCoolingDown(id));
+    const resting = ordered.filter((id) => isCoolingDown(id));
+
+    return [...rested, ...resting]
         .slice(0, MAX_NAMED_MODELS)
         .concat(ROUTER_MODEL);
 }

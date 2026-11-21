@@ -2,6 +2,7 @@ type ScoreSummaryProps = {
     score: number;
     risk: string;
     findings: string[];
+    sourceCount: number;
 };
 
 /*
@@ -35,11 +36,13 @@ function getTone(score: number): { text: string; dot: string } {
  * @param {number} score - Trust score from 0 to 100
  * @param {string} risk - Risk label, such as High Risk
  * @param {string[]} findings - Warning signs, empty shows a no warnings line
+ * @param {number} sourceCount - Number of web sources found for the company
  */
 export default function ScoreSummary({
     score,
     risk,
     findings,
+    sourceCount,
 }: ScoreSummaryProps) {
     const tone = getTone(score);
 
@@ -74,8 +77,8 @@ export default function ScoreSummary({
                     </div>
                 </div>
                 <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
-                    Trust & Safety Score • Synthesized from 6 verifiable
-                    sources
+                    Trust & Safety Score • Based on {sourceCount}{" "}
+                    {sourceCount === 1 ? "source" : "sources"}
                 </p>
             </div>
             <div className="flex-1 min-w-[240px]">
