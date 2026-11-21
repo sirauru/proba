@@ -19,6 +19,23 @@ type DomainMismatchTableProps = {
     check: DomainCheck;
 };
 
+/*
+ * DOCU: Writes the assessment line from the check result
+ * @param {DomainCheck} check - Domain check result
+ * @returns {string} - One sentence for the Assessment row
+ */
+function getAssessment(check: DomainCheck): string {
+    if (check.flags.length > 0) {
+        return "Warning signs found in the domain and email checks.";
+    }
+
+    if (!check.hasContactDetails) {
+        return "The post shows no email or website. Check the poster's profile on the platform.";
+    }
+
+    return "No warning signs found in the domain and email checks.";
+}
+
 const NOT_FOUND = "Not found in post";
 const NOT_AVAILABLE = "Not available";
 const labelCell =
@@ -99,7 +116,6 @@ export default function DomainMismatchTable({
 }: DomainMismatchTableProps) {
     const registered =
         check.registered || (check.domain ? NOT_AVAILABLE : NOT_FOUND);
-    const hasWarnings = check.flags.length > 0;
 
     const rows: Row[] = [
         {
@@ -126,9 +142,7 @@ export default function DomainMismatchTable({
         },
         {
             label: "Assessment",
-            value: hasWarnings
-                ? "Warning signs found in the domain and email checks."
-                : "No warning signs found in the domain and email checks.",
+            value: getAssessment(check),
         },
     ];
 

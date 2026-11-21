@@ -68,6 +68,7 @@ export type DomainCheck = {
     domainMatchesCompany: boolean | null;
     lookalike: boolean;
     flags: string[];
+    hasContactDetails: boolean;
 };
 
 export type AuditResponse = {
@@ -75,4 +76,10 @@ export type AuditResponse = {
     sources: Source[];
     details: JobDetails;
     domainCheck: DomainCheck;
+};
+
+export type Screenshot = {
+    dataUrl: string;
+    name: string;
+    sizeKb: number;
 };

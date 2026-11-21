@@ -20,7 +20,7 @@ const steps = [
     },
     {
         title: "3. Verifiable synthesis",
-        text: "An AI model synthesizes evidence into a Trust & Safety Score 0-100, but every citation is shown with its exact URL so you can verify, not just trust.",
+        text: "VeripsAI synthesizes the evidence into a Trust & Safety Score from 0 to 100. Every citation shows its exact URL, so each claim can be verified.",
     },
 ];
 

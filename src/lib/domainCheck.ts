@@ -141,6 +141,7 @@ export async function checkDomains(details: JobDetails): Promise<DomainCheck> {
 
     const isNewDomain = ageDays !== null && ageDays < NEW_DOMAIN_DAYS;
     const flags: string[] = [];
+    const hasContactDetails = Boolean(details.email || details.website);
 
     if (isNewDomain) {
         flags.push(`Domain ${domain} was registered only ${registered}`);
@@ -166,10 +167,6 @@ export async function checkDomains(details: JobDetails): Promise<DomainCheck> {
         flags.push(`Domain ${domain} does not contain the company name`);
     }
 
-    if (!details.email && !details.website) {
-        flags.push("No contact email or website found in the post");
-    }
-
     return {
         domain,
         registered,
@@ -181,5 +178,6 @@ export async function checkDomains(details: JobDetails): Promise<DomainCheck> {
         domainMatchesCompany,
         lookalike,
         flags,
+        hasContactDetails,
     };
 }

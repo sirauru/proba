@@ -3,12 +3,14 @@ import { AuditError } from "@/lib/auditError";
 import { checkDomains } from "@/lib/domainCheck";
 import { extractJobDetails } from "@/lib/extractJob";
 import { readJobUrl } from "@/lib/jina";
+import { extractFromScreenshot } from "@/lib/vision";
 import { getMockAudit, mockSources } from "@/data/mockAudit";
 import type {
     Audit,
     AuditMode,
     AuditRequest,
     AuditResponse,
+    JobDetails,
 } from "@/types/audit";
 
 export const maxDuration = 60;
@@ -17,32 +19,31 @@ const MAX_TEXT_CHARS = 15000;
 const validModes: string[] = ["url", "text", "screenshot"];
 
 /*
- * DOCU: Gets the job text for the chosen input mode
+ * DOCU: Gets the job details for the chosen input mode
  * @param {AuditMode} mode - url, text, or screenshot
- * @param {string} input - Link or pasted text
- * @returns {Promise<string>} - Plain job text
- * @throws {AuditError} - When a link cannot be read, or the mode is screenshot
+ * @param {string} input - Link, pasted text, or screenshot data URL
+ * @returns {Promise<JobDetails>} - Company, role, recruiter email, and website
+ * @throws {AuditError} - When a link or screenshot cannot be read, or no job is found
  */
-async function getJobText(mode: AuditMode, input: string): Promise<string> {
+async function getJobDetails(
+    mode: AuditMode,
+    input: string
+): Promise<JobDetails> {
     if (mode === "url") {
-        return readJobUrl(input);
+        return extractJobDetails(await readJobUrl(input));
     }
 
     if (mode === "text") {
-        return input.slice(0, MAX_TEXT_CHARS);
+        return extractJobDetails(input.slice(0, MAX_TEXT_CHARS));
     }
 
-    throw new AuditError(
-        "INVALID_INPUT",
-        "Screenshot audits are not available yet.",
-        501
-    );
+    return extractFromScreenshot(input);
 }
 
 /*
- * DOCU: Reads the job text, extracts the job details, and returns the audit with its sources
+ * DOCU: Extracts the job details, runs the domain checks, and returns the audit with its sources
  * @param {Request} request - JSON body shaped as { mode, input }
- * @returns {Promise<NextResponse>} - 200 with { audit, sources, details }, or an error with { error, code }
+ * @returns {Promise<NextResponse>} - 200 with { audit, sources, details, domainCheck }, or an error with { error, code }
  */
 export async function POST(request: Request) {
     let body: Partial<AuditRequest>;
@@ -73,11 +74,10 @@ export async function POST(request: Request) {
     }
 
     try {
-        const jobText = await getJobText(body.mode, input);
-        const details = await extractJobDetails(jobText);
+        const details = await getJobDetails(body.mode, input);
         const domainCheck = await checkDomains(details);
         const audit: Audit = {
-            ...getMockAudit(jobText),
+            ...getMockAudit(`${details.company} ${details.role}`),
             company: details.company,
             role: details.role,
             email: details.email,

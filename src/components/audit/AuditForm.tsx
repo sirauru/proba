@@ -6,7 +6,7 @@ import UrlPanel from "./UrlPanel";
 import TextPanel from "./TextPanel";
 import ScreenshotPanel from "./ScreenshotPanel";
 import PipelineProgress from "./PipelineProgress";
-import type { AuditStatus } from "@/types/audit";
+import type { AuditStatus, Screenshot } from "@/types/audit";
 
 type AuditFormProps = {
     tabIndex: number;
@@ -15,8 +15,8 @@ type AuditFormProps = {
     onUrlChange: (value: string) => void;
     text: string;
     onTextChange: (value: string) => void;
-    hasScreenshot: boolean;
-    onScreenshotChange: (value: boolean) => void;
+    screenshot: Screenshot | null;
+    onScreenshotChange: (value: Screenshot | null) => void;
     status: AuditStatus;
     onSubmit: () => void;
     error: string;
@@ -33,8 +33,8 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
  * @param {Function} onUrlChange - Receives the new URL value
  * @param {string} text - Pasted description value
  * @param {Function} onTextChange - Receives the new description value
- * @param {boolean} hasScreenshot - True when a screenshot is ready
- * @param {Function} onScreenshotChange - Receives true or false
+ * @param {Screenshot | null} screenshot - Prepared screenshot, null when none
+ * @param {Function} onScreenshotChange - Receives the prepared screenshot, or null to clear it
  * @param {string} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
  * @param {Function} onSubmit - Starts the audit
  * @param {string} error - Message shown under the button, empty hides it
@@ -47,7 +47,7 @@ export default function AuditForm({
     onUrlChange,
     text,
     onTextChange,
-    hasScreenshot,
+    screenshot,
     onScreenshotChange,
     status,
     onSubmit,
@@ -65,7 +65,7 @@ export default function AuditForm({
             return text.trim().length > 20;
         }
 
-        return hasScreenshot;
+        return screenshot !== null;
     }
 
     const tabButtons = tabLabels.map((label) => (
@@ -112,7 +112,7 @@ export default function AuditForm({
                         </TabPanel>
                         <TabPanel className="p-6">
                             <ScreenshotPanel
-                                hasScreenshot={hasScreenshot}
+                                screenshot={screenshot}
                                 onScreenshotChange={onScreenshotChange}
                             />
                         </TabPanel>

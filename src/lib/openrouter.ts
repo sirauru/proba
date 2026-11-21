@@ -2,39 +2,80 @@ import { AuditError } from "./auditError";
 
 const API_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MODELS_URL = "https://openrouter.ai/api/v1/models";
-const PREFERRED_MODELS = [
+const PREFERRED_TEXT_MODELS = [
     "google/gemma-4-31b-it:free",
     "qwen/qwen3-next-80b-a3b-instruct:free",
     "openai/gpt-oss-120b:free",
     "nvidia/nemotron-3.5-lightning:free",
     "nvidia/nemotron-3-super-120b-a12b:free",
 ];
+const PREFERRED_VISION_MODELS = [
+    "nvidia/nemotron-3.5-super-vl:free",
+    "google/gemma-4-31b-it:free",
+];
 const ROUTER_MODEL = "openrouter/free";
 const NOT_FOR_CHAT = /safety|guard|embed|moderation|classif/i;
 const MAX_NAMED_MODELS = 3;
 const MODELS_CACHE_MS = 30 * 60 * 1000;
 const MODEL_TIMEOUT_MS = 20000;
-const TOTAL_BUDGET_MS = 40000;
+const TOTAL_BUDGET_MS = 25000;
+const MIN_ATTEMPT_MS = 3000;
+
+export type ContentPart =
+    | { type: "text"; text: string }
+    | { type: "image_url"; image_url: { url: string } };
 
 export type ChatMessage = {
     role: "system" | "user";
-    content: string;
+    content: string | ContentPart[];
 };
 
 type ModelEntry = {
     id?: string;
-    architecture?: { output_modalities?: string[] };
+    architecture?: {
+        input_modalities?: string[];
+        output_modalities?: string[];
+    };
 };
 
-let modelCache: { ids: string[]; loadedAt: number } | null = null;
+type FreeModel = {
+    id: string;
+    acceptsImages: boolean;
+};
+
+const COOLDOWN_RATE_LIMITED_MS = 2 * 60 * 1000;
+const COOLDOWN_EMPTY_MS = 10 * 60 * 1000;
+const COOLDOWN_MISSING_MS = 30 * 60 * 1000;
+
+let modelCache: { models: FreeModel[]; loadedAt: number } | null = null;
+const cooldowns = new Map<string, number>();
 
 /*
- * DOCU: Lists the free text models OpenRouter currently offers. The result is cached for 30 minutes.
- * @returns {Promise<string[]>} - Model IDs ending in :free, empty when the list cannot be loaded
+ * DOCU: Keeps a model out of the list for a while after it failed
+ * @param {string} model - OpenRouter model ID
+ * @param {number} durationMs - Time to skip the model in milliseconds
  */
-async function loadFreeModelIds(): Promise<string[]> {
+function coolDown(model: string, durationMs: number): void {
+    cooldowns.set(model, Date.now() + durationMs);
+}
+
+/*
+ * DOCU: Checks if a model is resting after a recent failure
+ * @param {string} model - OpenRouter model ID
+ * @returns {boolean} - True while the cooldown has not ended
+ */
+function isCoolingDown(model: string): boolean {
+    return (cooldowns.get(model) ?? 0) > Date.now();
+}
+
+/*
+ * DOCU: Lists the free text models OpenRouter currently offers and whether each accepts images.
+ * The result is cached for 30 minutes.
+ * @returns {Promise<FreeModel[]>} - Models ending in :free, empty when the list cannot be loaded
+ */
+async function loadFreeModels(): Promise<FreeModel[]> {
     if (modelCache && Date.now() - modelCache.loadedAt < MODELS_CACHE_MS) {
-        return modelCache.ids;
+        return modelCache.models;
     }
 
     try {
@@ -48,7 +89,7 @@ async function loadFreeModelIds(): Promise<string[]> {
 
         const data = await response.json();
         const entries: ModelEntry[] = Array.isArray(data?.data) ? data.data : [];
-        const ids = entries
+        const models = entries
             .filter((entry) => {
                 const outputs = entry.architecture?.output_modalities;
 
@@ -59,11 +100,16 @@ async function loadFreeModelIds(): Promise<string[]> {
                     (!outputs || outputs.includes("text"))
                 );
             })
-            .map((entry) => entry.id as string);
+            .map((entry) => ({
+                id: entry.id as string,
+                acceptsImages:
+                    entry.architecture?.input_modalities?.includes("image") ??
+                    false,
+            }));
 
-        modelCache = { ids, loadedAt: Date.now() };
+        modelCache = { models, loadedAt: Date.now() };
 
-        return ids;
+        return models;
     } catch {
         return [];
     }
@@ -72,16 +118,25 @@ async function loadFreeModelIds(): Promise<string[]> {
 /*
  * DOCU: Builds the ordered list of models to try. Preferred models that are currently free come first,
  * then other free models, then the OpenRouter free router as the last option.
+ * @param {boolean} needsImages - True to keep only models that accept images
  * @returns {Promise<string[]>} - Model IDs in the order they are tried
  */
-async function pickModels(): Promise<string[]> {
-    const available = await loadFreeModelIds();
-    const preferred = available.length
-        ? PREFERRED_MODELS.filter((id) => available.includes(id))
-        : PREFERRED_MODELS;
-    const others = available.filter((id) => !PREFERRED_MODELS.includes(id));
+async function pickModels(needsImages: boolean): Promise<string[]> {
+    const available = await loadFreeModels();
+    const pool = needsImages
+        ? available.filter((model) => model.acceptsImages)
+        : available;
+    const ids = pool.map((model) => model.id);
+    const preferredList = needsImages
+        ? PREFERRED_VISION_MODELS
+        : PREFERRED_TEXT_MODELS;
+    const preferred = ids.length
+        ? preferredList.filter((id) => ids.includes(id))
+        : preferredList;
+    const others = ids.filter((id) => !preferredList.includes(id));
 
     return [...preferred, ...others]
+        .filter((id) => !isCoolingDown(id))
         .slice(0, MAX_NAMED_MODELS)
         .concat(ROUTER_MODEL);
 }
@@ -91,13 +146,15 @@ async function pickModels(): Promise<string[]> {
  * @param {string} model - OpenRouter model ID
  * @param {ChatMessage[]} messages - System and user messages
  * @param {string} apiKey - OpenRouter API key
+ * @param {number} timeoutMs - Longest wait for this model in milliseconds
  * @returns {Promise<string | null>} - Reply text, or null when the model failed or answered empty
  * @throws {AuditError} - AI_FAILED when the key is rejected
  */
 async function tryModel(
     model: string,
     messages: ChatMessage[],
-    apiKey: string
+    apiKey: string,
+    timeoutMs: number
 ): Promise<string | null> {
     let response: Response;
 
@@ -116,17 +173,19 @@ async function tryModel(
                 temperature: 0,
                 max_tokens: 2500,
             }),
-            signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+            signal: AbortSignal.timeout(timeoutMs),
         });
     } catch {
         console.warn(`OpenRouter ${model}: request failed or timed out`);
+        coolDown(model, COOLDOWN_RATE_LIMITED_MS);
         return null;
     }
 
     if (response.status === 401) {
+        console.error("OpenRouter rejected the API key");
         throw new AuditError(
             "AI_FAILED",
-            "The AI service rejected the API key.",
+            "VeripsAI could not run the audit right now. Try again later.",
             500
         );
     }
@@ -135,6 +194,12 @@ async function tryModel(
         const detail = (await response.text().catch(() => "")).slice(0, 200);
 
         console.warn(`OpenRouter ${model}: status ${response.status} ${detail}`);
+        coolDown(
+            model,
+            response.status === 404
+                ? COOLDOWN_MISSING_MS
+                : COOLDOWN_RATE_LIMITED_MS
+        );
         return null;
     }
 
@@ -149,12 +214,14 @@ async function tryModel(
     console.warn(
         `OpenRouter ${model}: empty reply, finish reason ${choice?.finish_reason}`
     );
+    coolDown(model, COOLDOWN_EMPTY_MS);
     return null;
 }
 
 /*
  * DOCU: Sends a chat to OpenRouter and returns the first usable reply.
  * Models are tried in order until one answers and passes the usability check.
+ * A chat that holds an image is only sent to models that accept images.
  * @param {ChatMessage[]} messages - System and user messages
  * @param {(reply: string) => boolean} isUsable - Returns false to reject a reply and try the next model
  * @returns {Promise<string>} - Text of the model reply
@@ -167,22 +234,35 @@ export async function askModel(
     const apiKey = process.env.OPENROUTER_API_KEY;
 
     if (!apiKey) {
+        console.error("OPENROUTER_API_KEY is not set");
         throw new AuditError(
             "AI_FAILED",
-            "The AI service is not configured.",
+            "VeripsAI could not run the audit right now. Try again later.",
             500
         );
     }
 
-    const models = await pickModels();
+    const needsImages = messages.some(
+        (message) =>
+            Array.isArray(message.content) &&
+            message.content.some((part) => part.type === "image_url")
+    );
+    const models = await pickModels(needsImages);
     const startedAt = Date.now();
 
     for (const model of models) {
-        if (Date.now() - startedAt > TOTAL_BUDGET_MS) {
+        const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+
+        if (remaining < MIN_ATTEMPT_MS) {
             break;
         }
 
-        const reply = await tryModel(model, messages, apiKey);
+        const reply = await tryModel(
+            model,
+            messages,
+            apiKey,
+            Math.min(MODEL_TIMEOUT_MS, remaining)
+        );
 
         if (reply && isUsable(reply)) {
             return reply;
@@ -195,7 +275,7 @@ export async function askModel(
 
     throw new AuditError(
         "AI_FAILED",
-        "The AI service is busy. Try again in a moment.",
+        "VeripsAI is busy right now. Try again in a moment.",
         503
     );
 }

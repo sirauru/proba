@@ -19,16 +19,36 @@ import type {
     AuditStatus,
     DomainCheck,
     JobDetails,
+    Screenshot,
     Source,
 } from "@/types/audit";
 
 const modes: AuditMode[] = ["url", "text", "screenshot"];
 
+/*
+ * DOCU: Picks the findings shown next to the score
+ * @param {DomainCheck} check - Domain check result
+ * @returns {string[]} - Warning flags, a note when no contact details were checked, or an empty list when all checks passed
+ */
+function getFindings(check: DomainCheck): string[] {
+    if (check.flags.length > 0) {
+        return check.flags;
+    }
+
+    if (!check.hasContactDetails) {
+        return [
+            "The post shows no email or website, so the domain checks did not run",
+        ];
+    }
+
+    return [];
+}
+
 export default function HomePage() {
     const [tabIndex, setTabIndex] = useState(0);
     const [url, setUrl] = useState("");
     const [text, setText] = useState("");
-    const [hasScreenshot, setHasScreenshot] = useState(false);
+    const [screenshot, setScreenshot] = useState<Screenshot | null>(null);
     const [status, setStatus] = useState<AuditStatus>("idle");
     const [audit, setAudit] = useState<Audit | null>(null);
     const [sources, setSources] = useState<Source[]>([]);
@@ -54,8 +74,8 @@ export default function HomePage() {
             input = url;
         } else if (tabIndex === 1) {
             input = text;
-        } else if (hasScreenshot) {
-            input = "screenshot-upload";
+        } else if (screenshot) {
+            input = screenshot.dataUrl;
         }
 
         if (!input.trim()) {
@@ -119,7 +139,7 @@ export default function HomePage() {
         setAudit(null);
         setUrl("");
         setText("");
-        setHasScreenshot(false);
+        setScreenshot(null);
         setIsBlocked(false);
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -139,8 +159,8 @@ export default function HomePage() {
                         onUrlChange={handleUrlChange}
                         text={text}
                         onTextChange={setText}
-                        hasScreenshot={hasScreenshot}
-                        onScreenshotChange={setHasScreenshot}
+                        screenshot={screenshot}
+                        onScreenshotChange={setScreenshot}
                         status={status}
                         onSubmit={handleSubmit}
                         error={error}
@@ -157,7 +177,7 @@ export default function HomePage() {
                                 <ScoreSummary
                                     score={audit.score}
                                     risk={audit.risk}
-                                    findings={domainCheck.flags}
+                                    findings={getFindings(domainCheck)}
                                 />
                                 <DomainMismatchTable
                                     details={details}
