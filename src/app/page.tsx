@@ -13,7 +13,14 @@ import ExtractedEntities from "@/components/results/ExtractedEntities";
 import NextSteps from "@/components/results/NextSteps";
 import HowItWorksModal from "@/components/modals/HowItWorksModal";
 import { AuditRequestError, requestAudit } from "@/lib/auditClient";
-import type { Audit, AuditMode, AuditStatus, Source } from "@/types/audit";
+import type {
+    Audit,
+    AuditMode,
+    AuditStatus,
+    DomainCheck,
+    JobDetails,
+    Source,
+} from "@/types/audit";
 
 const modes: AuditMode[] = ["url", "text", "screenshot"];
 
@@ -25,6 +32,8 @@ export default function HomePage() {
     const [status, setStatus] = useState<AuditStatus>("idle");
     const [audit, setAudit] = useState<Audit | null>(null);
     const [sources, setSources] = useState<Source[]>([]);
+    const [details, setDetails] = useState<JobDetails | null>(null);
+    const [domainCheck, setDomainCheck] = useState<DomainCheck | null>(null);
     const [error, setError] = useState("");
     const [isBlocked, setIsBlocked] = useState(false);
     const [isHowOpen, setIsHowOpen] = useState(false);
@@ -74,6 +83,8 @@ export default function HomePage() {
 
             setAudit(result.audit);
             setSources(result.sources);
+            setDetails(result.details);
+            setDomainCheck(result.domainCheck);
             setStatus("done");
             setTimeout(
                 () =>
@@ -136,7 +147,7 @@ export default function HomePage() {
                         isBlocked={isBlocked}
                     />
                 </div>
-                {status === "done" && audit && (
+                {status === "done" && audit && details && domainCheck && (
                     <section
                         ref={resultsRef}
                         className="border-t border-[var(--border)]"
@@ -146,8 +157,12 @@ export default function HomePage() {
                                 <ScoreSummary
                                     score={audit.score}
                                     risk={audit.risk}
+                                    findings={domainCheck.flags}
                                 />
-                                <DomainMismatchTable audit={audit} />
+                                <DomainMismatchTable
+                                    details={details}
+                                    check={domainCheck}
+                                />
                                 <SourceCitations sources={sources} />
                                 <PipelineSteps />
                             </div>

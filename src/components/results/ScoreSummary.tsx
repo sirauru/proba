@@ -1,14 +1,8 @@
 type ScoreSummaryProps = {
     score: number;
     risk: string;
+    findings: string[];
 };
-
-const findings = [
-    "Email domain does not match claimed company domain",
-    "Website registered 12 days ago with privacy protection",
-    "3 Reddit threads flag same Gmail recruitment pattern",
-    "No matching listing on official bdo.com.ph/careers",
-];
 
 /*
  * DOCU: Picks color classes from the score range
@@ -40,11 +34,20 @@ function getTone(score: number): { text: string; dot: string } {
  * DOCU: Big score number, risk badge, and the findings list
  * @param {number} score - Trust score from 0 to 100
  * @param {string} risk - Risk label, such as High Risk
+ * @param {string[]} findings - Warning signs, empty shows a no warnings line
  */
-export default function ScoreSummary({ score, risk }: ScoreSummaryProps) {
+export default function ScoreSummary({
+    score,
+    risk,
+    findings,
+}: ScoreSummaryProps) {
     const tone = getTone(score);
 
-    const findingItems = findings.map((finding) => (
+    const shownFindings =
+        findings.length > 0
+            ? findings
+            : ["No domain or email warning signs found"];
+    const findingItems = shownFindings.map((finding) => (
         <li key={finding} className="flex gap-2">
             <span className="text-[var(--text-tertiary)]">—</span>
             {finding}

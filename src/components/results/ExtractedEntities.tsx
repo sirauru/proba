@@ -20,14 +20,14 @@ export default function ExtractedEntities({
     onReset,
 }: ExtractedEntitiesProps) {
     const rows = [
-        { label: "Company", value: audit.company, valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
-        { label: "Job Title", value: audit.role, valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
+        { label: "Company", value: audit.company || "Not found", valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
+        { label: "Job Title", value: audit.role || "Not found", valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
         {
             label: "Recruiter Contact",
-            value: audit.email,
+            value: audit.email || "Not found",
             valueStyle: "text-[13px] font-medium text-[var(--text)] text-right break-all max-w-[150px]",
         },
-        { label: "Website Domain", value: audit.actualDomain, valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
+        { label: "Website Domain", value: audit.actualDomain || "Not found", valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
         { label: "Input Type", value: inputTypes[tabIndex], valueStyle: "text-[13px] text-[var(--text)] text-right" },
     ];
 
