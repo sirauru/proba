@@ -18,7 +18,7 @@ Use "" for anything the posting does not state. Do not guess.`;
  * @param {string} raw - Model reply
  * @returns {unknown} - Parsed value, or null when no valid JSON object is found
  */
-function parseJson(raw: string): unknown {
+export function parseJson(raw: string): unknown {
     const cleaned = raw.replace(/```(?:json)?/gi, "").trim();
     const start = cleaned.indexOf("{");
     const end = cleaned.lastIndexOf("}");

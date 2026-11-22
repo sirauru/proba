@@ -6,7 +6,6 @@ const PREFERRED_TEXT_MODELS = [
     "google/gemma-4-31b-it:free",
     "qwen/qwen3-next-80b-a3b-instruct:free",
     "openai/gpt-oss-120b:free",
-    "nvidia/nemotron-3.5-lightning:free",
     "nvidia/nemotron-3-super-120b-a12b:free",
 ];
 const PREFERRED_VISION_MODELS = [
@@ -227,12 +226,14 @@ async function tryModel(
  * A chat that holds an image is only sent to models that accept images.
  * @param {ChatMessage[]} messages - System and user messages
  * @param {(reply: string) => boolean} isUsable - Returns false to reject a reply and try the next model
+ * @param {number} budgetMs - Total time allowed across all models in milliseconds
  * @returns {Promise<string>} - Text of the model reply
  * @throws {AuditError} - AI_FAILED when the key is missing or rejected, or no model gave a usable reply
  */
 export async function askModel(
     messages: ChatMessage[],
-    isUsable: (reply: string) => boolean = () => true
+    isUsable: (reply: string) => boolean = () => true,
+    budgetMs: number = TOTAL_BUDGET_MS
 ): Promise<string> {
     const apiKey = process.env.OPENROUTER_API_KEY;
 
@@ -254,7 +255,7 @@ export async function askModel(
     const startedAt = Date.now();
 
     for (const model of models) {
-        const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+        const remaining = budgetMs - (Date.now() - startedAt);
 
         if (remaining < MIN_ATTEMPT_MS) {
             break;

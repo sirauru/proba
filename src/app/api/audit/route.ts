@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AuditError } from "@/lib/auditError";
 import { checkDomains } from "@/lib/domainCheck";
 import { findEvidence } from "@/lib/evidence";
+import { buildVerdict } from "@/lib/verdict";
 import { extractJobDetails } from "@/lib/extractJob";
 import { readJobUrl } from "@/lib/jina";
 import { extractFromScreenshot } from "@/lib/vision";
@@ -17,6 +18,8 @@ import type {
 export const maxDuration = 60;
 
 const MAX_TEXT_CHARS = 15000;
+const ROUTE_BUDGET_MS = 55000;
+const LABEL_BUDGET_MS = 20000;
 const validModes: string[] = ["url", "text", "screenshot"];
 
 /*
@@ -74,12 +77,24 @@ export async function POST(request: Request) {
         );
     }
 
+    const startedAt = Date.now();
+
     try {
         const details = await getJobDetails(body.mode, input);
         const [domainCheck, sources] = await Promise.all([
             checkDomains(details),
             findEvidence(details),
         ]);
+        const labelBudget = Math.min(
+            LABEL_BUDGET_MS,
+            ROUTE_BUDGET_MS - (Date.now() - startedAt)
+        );
+        const verdict = await buildVerdict(
+            details,
+            domainCheck,
+            sources,
+            labelBudget
+        );
         const audit: Audit = {
             ...getMockAudit(`${details.company} ${details.role}`),
             company: details.company,
@@ -92,6 +107,7 @@ export async function POST(request: Request) {
             sources,
             details,
             domainCheck,
+            verdict,
         };
 
         return NextResponse.json(response);

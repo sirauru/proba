@@ -1,6 +1,8 @@
 const BOOTSTRAP_URL = "https://data.iana.org/rdap/dns.json";
 const BOOTSTRAP_CACHE_MS = 24 * 60 * 60 * 1000;
+const DATE_CACHE_MS = 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 8000;
+const MAX_ATTEMPTS = 2;
 
 type BootstrapService = [string[], string[]];
 
@@ -11,6 +13,7 @@ type RdapEvent = {
 
 let bootstrapCache: { services: BootstrapService[]; loadedAt: number } | null =
     null;
+const dateCache = new Map<string, { date: Date; savedAt: number }>();
 
 /*
  * DOCU: Loads the IANA list that maps each domain ending to its RDAP server. The list is cached for 24 hours.
@@ -64,13 +67,20 @@ async function findServer(domain: string): Promise<string | null> {
 }
 
 /*
- * DOCU: Looks up when a domain was registered by asking the registry's RDAP server
+ * DOCU: Looks up when a domain was registered by asking the registry's RDAP server.
+ * A failed or timed out request is tried once more, and found dates are kept for 24 hours.
  * @param {string} domain - Registrable domain, such as example.com
  * @returns {Promise<Date | null>} - Registration date, or null when the registry has no answer for the domain
  */
 export async function lookupRegistrationDate(
     domain: string
 ): Promise<Date | null> {
+    const cached = dateCache.get(domain);
+
+    if (cached && Date.now() - cached.savedAt < DATE_CACHE_MS) {
+        return cached.date;
+    }
+
     const server = await findServer(domain);
 
     if (!server) {
@@ -78,38 +88,56 @@ export async function lookupRegistrationDate(
         return null;
     }
 
-    try {
-        const response = await fetch(
-            `${server}/domain/${encodeURIComponent(domain)}`,
-            {
-                headers: { Accept: "application/rdap+json" },
-                signal: AbortSignal.timeout(TIMEOUT_MS),
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        try {
+            const response = await fetch(
+                `${server}/domain/${encodeURIComponent(domain)}`,
+                {
+                    headers: { Accept: "application/rdap+json" },
+                    signal: AbortSignal.timeout(TIMEOUT_MS),
+                }
+            );
+
+            if (response.status >= 500) {
+                console.warn(
+                    `RDAP ${domain}: status ${response.status}, attempt ${attempt}`
+                );
+                continue;
             }
-        );
 
-        if (!response.ok) {
-            console.warn(`RDAP ${domain}: status ${response.status}`);
-            return null;
+            if (!response.ok) {
+                console.warn(`RDAP ${domain}: status ${response.status}`);
+                return null;
+            }
+
+            const data = await response.json();
+            const events: RdapEvent[] = Array.isArray(data?.events)
+                ? data.events
+                : [];
+            const registration = events.find(
+                (event) => event.eventAction === "registration"
+            );
+
+            if (!registration?.eventDate) {
+                console.warn(`RDAP ${domain}: no registration date in the answer`);
+                return null;
+            }
+
+            const date = new Date(registration.eventDate);
+
+            if (Number.isNaN(date.getTime())) {
+                return null;
+            }
+
+            dateCache.set(domain, { date, savedAt: Date.now() });
+
+            return date;
+        } catch {
+            console.warn(
+                `RDAP ${domain}: request failed or timed out, attempt ${attempt}`
+            );
         }
-
-        const data = await response.json();
-        const events: RdapEvent[] = Array.isArray(data?.events)
-            ? data.events
-            : [];
-        const registration = events.find(
-            (event) => event.eventAction === "registration"
-        );
-
-        if (!registration?.eventDate) {
-            console.warn(`RDAP ${domain}: no registration date in the answer`);
-            return null;
-        }
-
-        const date = new Date(registration.eventDate);
-
-        return Number.isNaN(date.getTime()) ? null : date;
-    } catch {
-        console.warn(`RDAP ${domain}: request failed or timed out`);
-        return null;
     }
+
+    return null;
 }

@@ -71,11 +71,27 @@ export type DomainCheck = {
     hasContactDetails: boolean;
 };
 
+export type EvidenceLabel =
+    | "company_accused"
+    | "impersonation_warning"
+    | "official_notice"
+    | "reviews_positive"
+    | "reviews_negative"
+    | "neutral";
+
+export type Verdict = {
+    score: number;
+    risk: string;
+    findings: string[];
+    summary: string;
+};
+
 export type AuditResponse = {
     audit: Audit;
     sources: Source[];
     details: JobDetails;
     domainCheck: DomainCheck;
+    verdict: Verdict;
 };
 
 export type Screenshot = {
