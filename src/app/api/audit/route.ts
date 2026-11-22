@@ -6,9 +6,7 @@ import { buildVerdict } from "@/lib/verdict";
 import { extractJobDetails } from "@/lib/extractJob";
 import { readJobUrl } from "@/lib/jina";
 import { extractFromScreenshot } from "@/lib/vision";
-import { getMockAudit } from "@/data/mockAudit";
 import type {
-    Audit,
     AuditMode,
     AuditRequest,
     AuditResponse,
@@ -45,9 +43,9 @@ async function getJobDetails(
 }
 
 /*
- * DOCU: Extracts the job details, runs the domain checks, and returns the audit with its sources
+ * DOCU: Extracts the job details, runs the domain checks, searches for web sources, and returns the verdict
  * @param {Request} request - JSON body shaped as { mode, input }
- * @returns {Promise<NextResponse>} - 200 with { audit, sources, details, domainCheck }, or an error with { error, code }
+ * @returns {Promise<NextResponse>} - 200 with { sources, details, domainCheck, verdict }, or an error with { error, code }
  */
 export async function POST(request: Request) {
     let body: Partial<AuditRequest>;
@@ -95,15 +93,7 @@ export async function POST(request: Request) {
             sources,
             labelBudget
         );
-        const audit: Audit = {
-            ...getMockAudit(`${details.company} ${details.role}`),
-            company: details.company,
-            role: details.role,
-            email: details.email,
-            actualDomain: domainCheck.domain,
-        };
         const response: AuditResponse = {
-            audit,
             sources,
             details,
             domainCheck,

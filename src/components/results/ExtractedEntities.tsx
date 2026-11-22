@@ -1,40 +1,49 @@
-import type { Audit } from "@/types/audit";
+import type { JobDetails } from "@/types/audit";
 
 type ExtractedEntitiesProps = {
-    audit: Audit;
+    details: JobDetails;
+    domain: string;
     tabIndex: number;
     onReset: () => void;
 };
 
 const inputTypes = ["Job URL", "Pasted Text", "Screenshot"];
+const NOT_FOUND = "Not found";
+const boldValue = "text-[13px] font-medium text-[var(--text)] text-right";
 
 /*
  * DOCU: Sidebar card listing the entities pulled from the input, with a reset button
- * @param {object} audit - Audit result with company, role, email, and actualDomain
+ * @param {JobDetails} details - Company, role, email, and website found in the post
+ * @param {string} domain - Domain used for the checks, empty when none was found
  * @param {number} tabIndex - Tab used for the audit, picks the Input Type label
  * @param {Function} onReset - Clears the form and returns to the top of the page
  */
 export default function ExtractedEntities({
-    audit,
+    details,
+    domain,
     tabIndex,
     onReset,
 }: ExtractedEntitiesProps) {
     const rows = [
-        { label: "Company", value: audit.company || "Not found", valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
-        { label: "Job Title", value: audit.role || "Not found", valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
+        { label: "Company", value: details.company || NOT_FOUND, style: boldValue },
+        { label: "Job Title", value: details.role || NOT_FOUND, style: boldValue },
         {
             label: "Recruiter Contact",
-            value: audit.email || "Not found",
-            valueStyle: "text-[13px] font-medium text-[var(--text)] text-right break-all max-w-[150px]",
+            value: details.email || NOT_FOUND,
+            style: `${boldValue} break-all max-w-[150px]`,
         },
-        { label: "Website Domain", value: audit.actualDomain || "Not found", valueStyle: "text-[13px] font-medium text-[var(--text)] text-right" },
-        { label: "Input Type", value: inputTypes[tabIndex], valueStyle: "text-[13px] text-[var(--text)] text-right" },
+        { label: "Website Domain", value: domain || NOT_FOUND, style: boldValue },
+        {
+            label: "Input Type",
+            value: inputTypes[tabIndex],
+            style: "text-[13px] text-[var(--text)] text-right",
+        },
     ];
 
     const rowItems = rows.map((row) => (
         <div key={row.label} className="px-5 py-3.5 flex justify-between gap-4">
             <dt className="text-[12px] text-[var(--text-tertiary)]">{row.label}</dt>
-            <dd className={row.valueStyle}>{row.value}</dd>
+            <dd className={row.style}>{row.value}</dd>
         </div>
     ));
 

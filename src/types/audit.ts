@@ -6,18 +6,6 @@ export type AuditStatus =
     | "synthesizing"
     | "done";
 
-export type Audit = {
-    company: string;
-    role: string;
-    domain: string;
-    email: string;
-    actualDomain: string;
-    registered: string;
-    score: number;
-    risk: string;
-    mismatch: boolean;
-};
-
 export type Source = {
     title: string;
     url: string;
@@ -87,7 +75,6 @@ export type Verdict = {
 };
 
 export type AuditResponse = {
-    audit: Audit;
     sources: Source[];
     details: JobDetails;
     domainCheck: DomainCheck;

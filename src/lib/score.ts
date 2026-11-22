@@ -3,6 +3,7 @@ import type { DomainCheck, EvidenceLabel, JobDetails } from "@/types/audit";
 const BASE_SCORE = 65;
 const MIN_SCORE = 5;
 const MAX_SCORE = 95;
+const MAX_SCORE_WITHOUT_CONTACT = 69;
 const OLD_DOMAIN_DAYS = 730;
 const LOW_RISK_FROM = 70;
 const MEDIUM_RISK_FROM = 40;
@@ -40,7 +41,7 @@ export function getRisk(score: number): string {
 /*
  * DOCU: Builds the trust score from fixed rules over the domain checks and the labeled web sources
  * @param {ScoreInput} input - Job details, domain check, source labels, source count, and whether the labels could be read
- * @returns {ScoreResult} - Score from 5 to 95 and the findings that explain it
+ * @returns {ScoreResult} - Score from 5 to 95, at most 69 when the post shows no email or website, and the findings that explain it
  */
 export function scoreAudit(input: ScoreInput): ScoreResult {
     const { details, check, labels, sourceCount, labelsAvailable } = input;
@@ -137,8 +138,16 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
         }
     }
 
+    const cap = check.hasContactDetails ? MAX_SCORE : MAX_SCORE_WITHOUT_CONTACT;
+
+    if (score > cap) {
+        findings.push(
+            "Without an email or website to check, the score stays in the Medium range"
+        );
+    }
+
     return {
-        score: Math.round(Math.min(MAX_SCORE, Math.max(MIN_SCORE, score))),
+        score: Math.round(Math.min(cap, Math.max(MIN_SCORE, score))),
         findings,
     };
 }

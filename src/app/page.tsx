@@ -14,35 +14,13 @@ import NextSteps from "@/components/results/NextSteps";
 import HowItWorksModal from "@/components/modals/HowItWorksModal";
 import { AuditRequestError, requestAudit } from "@/lib/auditClient";
 import type {
-    Audit,
     AuditMode,
+    AuditResponse,
     AuditStatus,
-    DomainCheck,
-    JobDetails,
     Screenshot,
-    Source,
 } from "@/types/audit";
 
 const modes: AuditMode[] = ["url", "text", "screenshot"];
-
-/*
- * DOCU: Picks the findings shown next to the score
- * @param {DomainCheck} check - Domain check result
- * @returns {string[]} - Warning flags, a note when no contact details were checked, or an empty list when all checks passed
- */
-function getFindings(check: DomainCheck): string[] {
-    if (check.flags.length > 0) {
-        return check.flags;
-    }
-
-    if (!check.hasContactDetails) {
-        return [
-            "The post shows no email or website, so the domain checks did not run",
-        ];
-    }
-
-    return [];
-}
 
 export default function HomePage() {
     const [tabIndex, setTabIndex] = useState(0);
@@ -50,10 +28,7 @@ export default function HomePage() {
     const [text, setText] = useState("");
     const [screenshot, setScreenshot] = useState<Screenshot | null>(null);
     const [status, setStatus] = useState<AuditStatus>("idle");
-    const [audit, setAudit] = useState<Audit | null>(null);
-    const [sources, setSources] = useState<Source[]>([]);
-    const [details, setDetails] = useState<JobDetails | null>(null);
-    const [domainCheck, setDomainCheck] = useState<DomainCheck | null>(null);
+    const [result, setResult] = useState<AuditResponse | null>(null);
     const [error, setError] = useState("");
     const [isBlocked, setIsBlocked] = useState(false);
     const [isHowOpen, setIsHowOpen] = useState(false);
@@ -96,15 +71,12 @@ export default function HomePage() {
         });
 
         try {
-            const [result] = await Promise.all([
+            const [response] = await Promise.all([
                 requestAudit({ mode: modes[tabIndex], input }),
                 minimumWait,
             ]);
 
-            setAudit(result.audit);
-            setSources(result.sources);
-            setDetails(result.details);
-            setDomainCheck(result.domainCheck);
+            setResult(response);
             setStatus("done");
             setTimeout(
                 () =>
@@ -115,7 +87,7 @@ export default function HomePage() {
             );
         } catch (caught) {
             timers.current.forEach(clearTimeout);
-            timers.current = [];
+            timers.current.length = 0;
             setStatus("idle");
 
             if (caught instanceof AuditRequestError && caught.code === "BLOCKED") {
@@ -136,7 +108,7 @@ export default function HomePage() {
 
     function handleReset() {
         setStatus("idle");
-        setAudit(null);
+        setResult(null);
         setUrl("");
         setText("");
         setScreenshot(null);
@@ -146,9 +118,7 @@ export default function HomePage() {
 
     return (
         <div className="min-h-screen bg-[var(--bg)] overflow-x-clip">
-            <Header
-                onOpenHowItWorks={() => setIsHowOpen(true)}
-            />
+            <Header onOpenHowItWorks={() => setIsHowOpen(true)} />
             <main className="mx-auto max-w-[1160px] px-6 sm:px-8">
                 <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 pt-14 sm:pt-20 pb-12">
                     <HeroIntro />
@@ -157,6 +127,7 @@ export default function HomePage() {
                         onTabChange={setTabIndex}
                         url={url}
                         onUrlChange={handleUrlChange}
+                        isBlocked={isBlocked}
                         text={text}
                         onTextChange={setText}
                         screenshot={screenshot}
@@ -164,36 +135,37 @@ export default function HomePage() {
                         status={status}
                         onSubmit={handleSubmit}
                         error={error}
-                        isBlocked={isBlocked}
                     />
                 </div>
-                {status === "done" && audit && details && domainCheck && (
+                {status === "done" && result && (
                     <section
                         ref={resultsRef}
                         className="border-t border-[var(--border)]"
                     >
-                        <div className="py-10 sm:py-14 grid lg:grid-cols-[1fr_300px] gap-12">
-                            <div>
+                        <div className="py-10 sm:py-14 grid lg:grid-cols-[minmax(0,1fr)_300px] gap-12">
+                            <div className="min-w-0">
                                 <ScoreSummary
-                                    score={audit.score}
-                                    risk={audit.risk}
-                                    findings={getFindings(domainCheck)}
-                                    sourceCount={sources.length}
+                                    score={result.verdict.score}
+                                    risk={result.verdict.risk}
+                                    findings={result.verdict.findings}
+                                    summary={result.verdict.summary}
+                                    sourceCount={result.sources.length}
                                 />
                                 <DomainMismatchTable
-                                    details={details}
-                                    check={domainCheck}
+                                    details={result.details}
+                                    check={result.domainCheck}
                                 />
-                                <SourceCitations sources={sources} />
+                                <SourceCitations sources={result.sources} />
                                 <PipelineSteps />
                             </div>
                             <div className="lg:sticky lg:top-[88px] self-start">
                                 <ExtractedEntities
-                                    audit={audit}
+                                    details={result.details}
+                                    domain={result.domainCheck.domain}
                                     tabIndex={tabIndex}
                                     onReset={handleReset}
                                 />
-                                <NextSteps />
+                                <NextSteps risk={result.verdict.risk} />
                             </div>
                         </div>
                     </section>
