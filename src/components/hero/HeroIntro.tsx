@@ -4,7 +4,7 @@ import RecentAudits from "./RecentAudits";
 const steps = [
     {
         title: "Paste the listing",
-        text: "Any JobStreet, LinkedIn, Indeed URL, raw text, or private Facebook screenshot.",
+        text: "Any job link, pasted job text, or a screenshot of the post.",
     },
     {
         title: "Multiple checks. One investigation.",

@@ -104,7 +104,7 @@ export default function ScreenshotPanel({
                     className={`rounded-[10px] border border-dashed py-10 px-6 text-center transition-colors ${zoneStyle}`}
                 >
                     <div className="text-[14px] font-medium text-[var(--text)]">
-                        Drop screenshot here for private Facebook groups
+                        Drop a screenshot of the job post here
                     </div>
                     <div className="text-[12px] text-[var(--text-tertiary)] mt-1.5">
                         PNG, JPG, or WebP up to 10MB. VeripsAI reads the text

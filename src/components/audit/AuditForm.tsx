@@ -21,6 +21,7 @@ type AuditFormProps = {
     onSubmit: () => void;
     error: string;
     isBlocked: boolean;
+    stepDetails: string[];
 };
 
 const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
@@ -39,6 +40,7 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
  * @param {Function} onSubmit - Starts the audit
  * @param {string} error - Message shown under the button, empty hides it
  * @param {boolean} isBlocked - True when the API reported a blocked platform
+ * @param {string[]} stepDetails - Result text for each finished pipeline step
  */
 export default function AuditForm({
     tabIndex,
@@ -53,6 +55,7 @@ export default function AuditForm({
     onSubmit,
     error,
     isBlocked,
+    stepDetails,
 }: AuditFormProps) {
     const isBusy = status !== "idle" && status !== "done";
 
@@ -72,7 +75,7 @@ export default function AuditForm({
         <Tab key={label} as={Fragment}>
             {({ selected }) => (
                 <button
-                    className={`flex-1 py-2 px-3 rounded-[8px] text-[13px] font-medium transition-all ${
+                    className={`flex-1 py-2 px-3 rounded-[8px] text-[13px] font-medium transition-all outline-none focus-visible:outline-none focus-visible:border-[var(--border-strong)] ${
                         selected
                             ? "bg-[var(--surface)] border border-[var(--border)] shadow-sm text-[var(--text)]"
                             : "text-[var(--text-secondary)] hover:text-[var(--text)] border border-transparent"
@@ -91,7 +94,7 @@ export default function AuditForm({
         >
             <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[12px] overflow-hidden">
                 {isBusy ? (
-                    <PipelineProgress status={status} />
+                    <PipelineProgress status={status} details={stepDetails} />
                 ) : (
                 <TabGroup selectedIndex={tabIndex} onChange={onTabChange}>
                     <TabList className="flex border-b border-[var(--border)] p-1.5 gap-1.5 bg-[var(--surface-2)]/50">
@@ -154,8 +157,7 @@ export default function AuditForm({
                         {isBusy ? "Auditing, please wait..." : "Audit this job"}
                     </button>
                     <p className="mt-2.5 text-center text-[11px] text-[var(--text-tertiary)]">
-                        Takes ~12 seconds, cross-checks 6 sources. No signup
-                        required.
+                        Takes about 10 to 30 seconds. No signup required.
                     </p>
                     {error && (
                         <p

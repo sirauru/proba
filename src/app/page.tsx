@@ -14,6 +14,7 @@ import NextSteps from "@/components/results/NextSteps";
 import HowItWorksModal from "@/components/modals/HowItWorksModal";
 import { AuditRequestError, requestAudit } from "@/lib/auditClient";
 import type {
+    AuditEvent,
     AuditMode,
     AuditResponse,
     AuditStatus,
@@ -28,19 +29,35 @@ export default function HomePage() {
     const [text, setText] = useState("");
     const [screenshot, setScreenshot] = useState<Screenshot | null>(null);
     const [status, setStatus] = useState<AuditStatus>("idle");
+    const [stepDetails, setStepDetails] = useState<string[]>([]);
     const [result, setResult] = useState<AuditResponse | null>(null);
     const [error, setError] = useState("");
     const [isBlocked, setIsBlocked] = useState(false);
     const [isHowOpen, setIsHowOpen] = useState(false);
 
     const resultsRef = useRef<HTMLElement>(null);
-    const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
     useEffect(() => {
-        const pending = timers.current;
+        if (status === "done") {
+            resultsRef.current?.scrollIntoView({ behavior: "smooth" });
+        }
+    }, [status]);
 
-        return () => pending.forEach(clearTimeout);
-    }, []);
+    function handleEvent(event: AuditEvent) {
+        if (event.type === "stage") {
+            setStatus(event.stage);
+        }
+
+        if (event.type === "detail") {
+            setStepDetails((previous) => {
+                const next = [...previous];
+
+                next[event.step] = event.text;
+
+                return next;
+            });
+        }
+    }
 
     async function handleSubmit() {
         let input = "";
@@ -59,35 +76,18 @@ export default function HomePage() {
 
         setError("");
         setIsBlocked(false);
+        setStepDetails([]);
         setStatus("extracting");
-        timers.current.push(
-            setTimeout(() => setStatus("checking"), 900),
-            setTimeout(() => setStatus("scanning"), 1900),
-            setTimeout(() => setStatus("synthesizing"), 2900)
-        );
-
-        const minimumWait = new Promise((resolve) => {
-            timers.current.push(setTimeout(resolve, 3900));
-        });
 
         try {
-            const [response] = await Promise.all([
-                requestAudit({ mode: modes[tabIndex], input }),
-                minimumWait,
-            ]);
+            const response = await requestAudit(
+                { mode: modes[tabIndex], input },
+                handleEvent
+            );
 
             setResult(response);
             setStatus("done");
-            setTimeout(
-                () =>
-                    resultsRef.current?.scrollIntoView({
-                        behavior: "smooth",
-                    }),
-                100
-            );
         } catch (caught) {
-            timers.current.forEach(clearTimeout);
-            timers.current.length = 0;
             setStatus("idle");
 
             if (caught instanceof AuditRequestError && caught.code === "BLOCKED") {
@@ -135,6 +135,7 @@ export default function HomePage() {
                         status={status}
                         onSubmit={handleSubmit}
                         error={error}
+                        stepDetails={stepDetails}
                     />
                 </div>
                 {status === "done" && result && (

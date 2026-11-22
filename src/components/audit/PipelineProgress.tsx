@@ -17,31 +17,35 @@ const progressWidths: Record<string, string> = {
 const steps = [
     {
         running: "Extracting company, role, and domain...",
-        finished: "Extracted company, role, and domain",
-        detail: "",
+        finished: "Extracted company:",
     },
     {
         running: "Checking domain registration...",
-        finished: "Checked domain registration",
-        detail: "",
+        finished: "Checked domain registration:",
     },
     {
         running: "Scanning Reddit, Glassdoor, Indeed discussions...",
-        finished: "Scanned Reddit, Glassdoor, Indeed discussions",
-        detail: "",
+        finished: "Scanned Reddit, Glassdoor, Indeed discussions:",
     },
     {
         running: "Synthesizing Trust & Safety Score with source citations...",
         finished: "Synthesized Trust & Safety Score",
-        detail: "",
     },
 ];
 
 /*
  * DOCU: Step list shown inside the audit card while the audit runs.
+ * Steps appear one by one. Finished steps get a check and their result text, the running step gets a spinner.
  * @param {AuditStatus} status - Running stage, idle and done render nothing
+ * @param {string[]} details - Result text for each finished step, by step number
  */
-export default function PipelineProgress({ status }: { status: AuditStatus }) {
+export default function PipelineProgress({
+    status,
+    details,
+}: {
+    status: AuditStatus;
+    details: string[];
+}) {
     const currentIndex = stages.indexOf(status);
 
     if (currentIndex === -1) {
@@ -88,11 +92,11 @@ export default function PipelineProgress({ status }: { status: AuditStatus }) {
                         </svg>
                     )}
                 </div>
-                <div className="text-[var(--text)]">
+                <div className="min-w-0 text-[var(--text)]">
                     {isDone ? step.finished : step.running}{" "}
-                    {isDone && step.detail && (
-                        <span className="text-[var(--text-secondary)]">
-                            {step.detail}
+                    {isDone && details[index] && (
+                        <span className="text-[var(--text-secondary)] break-words">
+                            {details[index]}
                         </span>
                     )}
                 </div>
@@ -115,7 +119,8 @@ export default function PipelineProgress({ status }: { status: AuditStatus }) {
                 role="status"
                 className="mt-3 text-[12px] text-[var(--text-tertiary)]"
             >
-                Please wait, this takes about 12 seconds. Keep this page open.
+                Please wait, this usually takes 10 to 30 seconds. Keep this page
+                open.
             </p>
         </div>
     );

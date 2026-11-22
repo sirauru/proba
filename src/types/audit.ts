@@ -86,3 +86,9 @@ export type Screenshot = {
     name: string;
     sizeKb: number;
 };
+
+export type AuditEvent =
+    | { type: "stage"; stage: AuditStatus }
+    | { type: "detail"; step: number; text: string }
+    | { type: "result"; data: AuditResponse }
+    | { type: "error"; error: string; code?: AuditErrorCode };

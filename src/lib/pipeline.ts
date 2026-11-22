@@ -1,0 +1,141 @@
+import { AuditError } from "./auditError";
+import { checkDomains } from "./domainCheck";
+import { findEvidence } from "./evidence";
+import { extractJobDetails } from "./extractJob";
+import { readJobUrl } from "./jina";
+import { buildVerdict } from "./verdict";
+import { extractFromScreenshot } from "./vision";
+import type {
+    AuditEvent,
+    AuditMode,
+    AuditResponse,
+    DomainCheck,
+    JobDetails,
+} from "@/types/audit";
+
+const MAX_TEXT_CHARS = 15000;
+const ROUTE_BUDGET_MS = 55000;
+const LABEL_BUDGET_MS = 20000;
+
+type Emit = (event: AuditEvent) => void;
+
+/*
+ * DOCU: Gets the job details for the chosen input mode
+ * @param {AuditMode} mode - url, text, or screenshot
+ * @param {string} input - Link, pasted text, or screenshot data URL
+ * @returns {Promise<JobDetails>} - Company, role, recruiter email, and website
+ * @throws {AuditError} - When a link or screenshot cannot be read, or no job is found
+ */
+async function getJobDetails(
+    mode: AuditMode,
+    input: string
+): Promise<JobDetails> {
+    if (mode === "url") {
+        return extractJobDetails(await readJobUrl(input));
+    }
+
+    if (mode === "text") {
+        return extractJobDetails(input.slice(0, MAX_TEXT_CHARS));
+    }
+
+    return extractFromScreenshot(input);
+}
+
+/*
+ * DOCU: Writes the progress line for the extraction step
+ * @param {JobDetails} details - Company, role, email, and website from the post
+ * @returns {string} - Company, role, and website joined with bullets
+ */
+function describeExtraction(details: JobDetails): string {
+    const parts = [
+        details.company || "company not found",
+        `Role: ${details.role || "not found"}`,
+    ];
+
+    if (details.website) {
+        parts.push(`Website: ${details.website}`);
+    }
+
+    return parts.join(" • ");
+}
+
+/*
+ * DOCU: Writes the progress line for the domain check step
+ * @param {DomainCheck} check - Domain check result
+ * @returns {string} - Checked domain with its registration age, or a note when nothing was checked
+ */
+function describeDomainCheck(check: DomainCheck): string {
+    if (!check.domain) {
+        return "no website or business email to check";
+    }
+
+    return `${check.domain} • ${check.registered || "registration date not available"}`;
+}
+
+/*
+ * DOCU: Writes the progress line for the web search step
+ * @param {number} count - Number of sources found
+ * @returns {string} - Source count in words
+ */
+function describeSources(count: number): string {
+    if (count === 0) {
+        return "no sources found";
+    }
+
+    return `${count} ${count === 1 ? "source" : "sources"} found`;
+}
+
+/*
+ * DOCU: Runs the full audit and reports each stage as it happens.
+ * The domain check and the web search run at the same time.
+ * @param {AuditMode} mode - url, text, or screenshot
+ * @param {string} input - Link, pasted text, or screenshot data URL
+ * @param {Emit} emit - Receives stage and detail events while the audit runs
+ * @returns {Promise<AuditResponse>} - Sources, job details, domain check, and verdict
+ * @throws {AuditError} - When the input cannot be read or no job is found
+ */
+export async function runAudit(
+    mode: AuditMode,
+    input: string,
+    emit: Emit
+): Promise<AuditResponse> {
+    const startedAt = Date.now();
+    const details = await getJobDetails(mode, input);
+
+    emit({ type: "detail", step: 0, text: describeExtraction(details) });
+    emit({ type: "stage", stage: "checking" });
+
+    let searchDone = false;
+    const [domainCheck, sources] = await Promise.all([
+        checkDomains(details).then((check) => {
+            emit({ type: "detail", step: 1, text: describeDomainCheck(check) });
+
+            if (!searchDone) {
+                emit({ type: "stage", stage: "scanning" });
+            }
+
+            return check;
+        }),
+        findEvidence(details).then((found) => {
+            searchDone = true;
+            emit({ type: "detail", step: 2, text: describeSources(found.length) });
+
+            return found;
+        }),
+    ]);
+
+    emit({ type: "stage", stage: "synthesizing" });
+
+    const labelBudget = Math.min(
+        LABEL_BUDGET_MS,
+        ROUTE_BUDGET_MS - (Date.now() - startedAt)
+    );
+    const verdict = await buildVerdict(
+        details,
+        domainCheck,
+        sources,
+        labelBudget
+    );
+
+    return { sources, details, domainCheck, verdict };
+}
