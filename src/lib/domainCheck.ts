@@ -34,7 +34,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * @param {string} host - Host name in lowercase
  * @returns {string} - Registrable domain, keeping three labels for endings like com.ph
  */
-function rootDomain(host: string): string {
+export function rootDomain(host: string): string {
     const labels = host.split(".");
     const last = labels[labels.length - 1];
     const secondLast = labels[labels.length - 2];
@@ -51,7 +51,7 @@ function rootDomain(host: string): string {
  * @param {string} domain - Registrable domain
  * @returns {string} - First label with hyphens removed
  */
-function domainName(domain: string): string {
+export function domainName(domain: string): string {
     return domain.split(".")[0].replace(/-/g, "");
 }
 

@@ -54,9 +54,9 @@ export default function SourceCitations({ sources }: { sources: Source[] }) {
                                 href={item.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="mt-2 inline-flex text-[11px] font-medium text-[var(--text)] underline underline-offset-4 hover:text-black"
+                                className="mt-2 block max-w-full truncate text-[12px] text-blue-700 hover:underline"
                             >
-                                Open source — {item.url.replace("https://", "").slice(0, 36)}...
+                                {item.url.replace(/^https?:\/\/(www\.)?/, "")}
                             </a>
                         </div>
                     </DisclosurePanel>

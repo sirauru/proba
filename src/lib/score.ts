@@ -1,18 +1,27 @@
-import type { DomainCheck, EvidenceLabel, JobDetails } from "@/types/audit";
+import { companyTokens, domainName, rootDomain } from "./domainCheck";
+import type {
+    DomainCheck,
+    EvidenceLabel,
+    JobDetails,
+    Source,
+} from "@/types/audit";
 
 const BASE_SCORE = 65;
 const MIN_SCORE = 5;
 const MAX_SCORE = 95;
-const MAX_SCORE_WITHOUT_CONTACT = 69;
+const MAX_SCORE_NO_CONTACT = 69;
+const MAX_SCORE_NO_CONTACT_ESTABLISHED = 79;
 const OLD_DOMAIN_DAYS = 730;
 const LOW_RISK_FROM = 70;
 const MEDIUM_RISK_FROM = 40;
+const MIN_PROFILE_PLATFORMS = 2;
+const PROFILE_HOSTS = ["indeed.com", "glassdoor.com", "jobstreet.com"];
 
 type ScoreInput = {
     details: JobDetails;
     check: DomainCheck;
     labels: EvidenceLabel[];
-    sourceCount: number;
+    sources: Source[];
     labelsAvailable: boolean;
 };
 
@@ -39,15 +48,62 @@ export function getRisk(score: number): string {
 }
 
 /*
- * DOCU: Builds the trust score from fixed rules over the domain checks and the labeled web sources
- * @param {ScoreInput} input - Job details, domain check, source labels, source count, and whether the labels could be read
- * @returns {ScoreResult} - Score from 5 to 95, at most 69 when the post shows no email or website, and the findings that explain it
+ * DOCU: Finds a source that comes from the company's own website. The domain name must equal a word of the
+ * company name or the whole name, so lookalike domains with extra words do not match.
+ * @param {Source[]} sources - Web sources found for the company
+ * @param {string[]} tokens - Lowercase words of the company name
+ * @returns {string} - Registrable domain of the company site, empty when no source comes from it
+ */
+function findOfficialSite(sources: Source[], tokens: string[]): string {
+    if (tokens.length === 0) {
+        return "";
+    }
+
+    const accepted = new Set([...tokens, tokens.join("")]);
+
+    for (const source of sources) {
+        const domain = rootDomain(source.source);
+
+        if (accepted.has(domainName(domain))) {
+            return domain;
+        }
+    }
+
+    return "";
+}
+
+/*
+ * DOCU: Counts the different company profile sites among the sources, such as Indeed, Glassdoor, and JobStreet
+ * @param {Source[]} sources - Web sources found for the company
+ * @returns {number} - Number of distinct profile sites
+ */
+function countProfilePlatforms(sources: Source[]): number {
+    const platforms = new Set<string>();
+
+    for (const source of sources) {
+        const domain = rootDomain(source.source);
+
+        if (PROFILE_HOSTS.includes(domain)) {
+            platforms.add(domain);
+        }
+    }
+
+    return platforms.size;
+}
+
+/*
+ * DOCU: Builds the trust score from fixed rules over the domain checks and the labeled web sources.
+ * A company with its own website and profiles on several review sites counts as established and gets a higher cap
+ * when the post shows no contact details.
+ * @param {ScoreInput} input - Job details, domain check, source labels, sources, and whether the labels could be read
+ * @returns {ScoreResult} - Score from 5 to 95, at most 69 or 79 when the post shows no email or website, and the findings that explain it
  */
 export function scoreAudit(input: ScoreInput): ScoreResult {
-    const { details, check, labels, sourceCount, labelsAvailable } = input;
+    const { details, check, labels, sources, labelsAvailable } = input;
     const findings: string[] = [];
     const hasDomainWarnings = check.flags.length > 0;
     let score = BASE_SCORE;
+    let established = false;
 
     function count(label: EvidenceLabel): number {
         return labels.filter((item) => item === label).length;
@@ -96,7 +152,7 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
     if (!details.company) {
         score -= 10;
         findings.push("No company name found in the post");
-    } else if (sourceCount === 0) {
+    } else if (sources.length === 0) {
         score -= 12;
         findings.push("No public reviews or reports found for this company");
     } else if (!labelsAvailable) {
@@ -106,6 +162,11 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
         const warnings = count("impersonation_warning") + count("official_notice");
         const negative = count("reviews_negative");
         const positive = count("reviews_positive");
+        const officialSite = findOfficialSite(
+            sources,
+            companyTokens(details.company)
+        );
+        const platforms = countProfilePlatforms(sources);
 
         if (accused > 0) {
             score -= Math.min(50, 30 + (accused - 1) * 10);
@@ -124,6 +185,19 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
             }
         }
 
+        established =
+            officialSite !== "" &&
+            platforms >= MIN_PROFILE_PLATFORMS &&
+            accused === 0 &&
+            !hasDomainWarnings;
+
+        if (established) {
+            score += 10;
+            findings.push(
+                `${details.company} has its own website (${officialSite}) and profiles on ${platforms} review sites`
+            );
+        }
+
         if (negative >= 2 && negative > positive) {
             score -= 10;
             findings.push("Employee reviews are mostly negative");
@@ -138,11 +212,19 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
         }
     }
 
-    const cap = check.hasContactDetails ? MAX_SCORE : MAX_SCORE_WITHOUT_CONTACT;
+    let cap = MAX_SCORE;
+
+    if (!check.hasContactDetails) {
+        cap = established
+            ? MAX_SCORE_NO_CONTACT_ESTABLISHED
+            : MAX_SCORE_NO_CONTACT;
+    }
 
     if (score > cap) {
         findings.push(
-            "Without an email or website to check, the score stays in the Medium range"
+            established
+                ? "The listing itself could not be verified from the post, so the score is capped"
+                : "Without an email or website to check, the score stays in the Medium range"
         );
     }
 

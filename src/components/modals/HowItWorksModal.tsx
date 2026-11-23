@@ -79,10 +79,10 @@ export default function HowItWorksModal({
                                             Graceful wall fallback
                                         </h3>
                                         <p className="mt-1 text-[12px]">
-                                            LinkedIn and Facebook Groups may
+                                            Many job sites and social platforms
                                             block automated access. When that
                                             happens, the platform prompts for
-                                            pasted text or a screenshot, then
+                                            pasted text or screenshots, then
                                             processes the provided content
                                             using a vision model instead of
                                             failing silently.

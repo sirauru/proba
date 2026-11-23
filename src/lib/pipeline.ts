@@ -4,7 +4,7 @@ import { findEvidence } from "./evidence";
 import { extractJobDetails } from "./extractJob";
 import { readJobUrl } from "./jina";
 import { buildVerdict } from "./verdict";
-import { extractFromScreenshot } from "./vision";
+import { extractFromScreenshots } from "./vision";
 import type {
     AuditEvent,
     AuditMode,
@@ -22,7 +22,7 @@ type Emit = (event: AuditEvent) => void;
 /*
  * DOCU: Gets the job details for the chosen input mode
  * @param {AuditMode} mode - url, text, or screenshot
- * @param {string} input - Link, pasted text, or screenshot data URL
+ * @param {string} input - Link, pasted text, or a JSON list of screenshot data URLs
  * @returns {Promise<JobDetails>} - Company, role, recruiter email, and website
  * @throws {AuditError} - When a link or screenshot cannot be read, or no job is found
  */
@@ -38,7 +38,7 @@ async function getJobDetails(
         return extractJobDetails(input.slice(0, MAX_TEXT_CHARS));
     }
 
-    return extractFromScreenshot(input);
+    return extractFromScreenshots(input);
 }
 
 /*

@@ -6,21 +6,72 @@ type ScoreSummaryProps = {
     sourceCount: number;
 };
 
+const SHIELD_PATH = "M10 2.5l6 2.2v4.6c0 3.9-2.5 6.9-6 8.2-3.5-1.3-6-4.3-6-8.2V4.7l6-2.2z";
+
 /*
- * DOCU: Picks color classes from the score range
+ * DOCU: Picks the text color for the score number from the score range
  * @param {number} score - Trust score from 0 to 100
- * @returns {object} - { text, dot } class strings
+ * @returns {string} - Tailwind text color class
  */
-function getTone(score: number): { text: string; dot: string } {
+function getScoreColor(score: number): string {
     if (score < 40) {
-        return { text: "text-red-600", dot: "bg-red-600" };
+        return "text-red-600";
     }
 
     if (score < 70) {
-        return { text: "text-amber-700", dot: "bg-amber-600" };
+        return "text-amber-700";
     }
 
-    return { text: "text-green-700", dot: "bg-green-600" };
+    return "text-green-700";
+}
+
+/*
+ * DOCU: Icon for the risk level. Shield with a check for Low Risk, warning triangle for Medium Risk, shield with a cross for High Risk.
+ * @param {string} risk - Risk label, Low Risk, Medium Risk, or High Risk
+ */
+function RiskIcon({ risk }: { risk: string }) {
+    const isLow = risk === "Low Risk";
+    const isMedium = risk === "Medium Risk";
+    let color = "text-red-600";
+
+    if (isLow) {
+        color = "text-green-600";
+    } else if (isMedium) {
+        color = "text-amber-600";
+    }
+
+    return (
+        <svg
+            className={`w-4 h-4 ${color}`}
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            {isLow && (
+                <>
+                    <path d={SHIELD_PATH} />
+                    <path d="M7.2 10.2l2 2 3.6-3.8" />
+                </>
+            )}
+            {isMedium && (
+                <>
+                    <path d="M10 3.2l7 12.3H3L10 3.2z" />
+                    <path d="M10 8.4v3.2" />
+                    <path d="M10 13.6h.01" />
+                </>
+            )}
+            {!isLow && !isMedium && (
+                <>
+                    <path d={SHIELD_PATH} />
+                    <path d="M7.8 7.8l4.4 4.4M12.2 7.8l-4.4 4.4" />
+                </>
+            )}
+        </svg>
+    );
 }
 
 /*
@@ -38,7 +89,6 @@ export default function ScoreSummary({
     summary,
     sourceCount,
 }: ScoreSummaryProps) {
-    const tone = getTone(score);
     const shownFindings =
         findings.length > 0 ? findings : ["No warning signs found"];
     const findingItems = shownFindings.map((finding) => (
@@ -54,7 +104,7 @@ export default function ScoreSummary({
                 <div>
                     <div className="flex items-baseline gap-2">
                         <div
-                            className={`text-[56px] font-semibold tracking-[-0.04em] leading-none ${tone.text}`}
+                            className={`text-[56px] font-semibold tracking-[-0.04em] leading-none ${getScoreColor(score)}`}
                         >
                             {score}
                             <span className="text-[28px] font-medium text-[var(--text-tertiary)]">
@@ -62,9 +112,7 @@ export default function ScoreSummary({
                             </span>
                         </div>
                         <div className="inline-flex items-center gap-1.5 text-[13px] font-medium px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]">
-                            <span
-                                className={`w-1.5 h-1.5 rounded-full ${tone.dot}`}
-                            ></span>
+                            <RiskIcon risk={risk} />
                             {risk}
                         </div>
                     </div>

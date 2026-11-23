@@ -13,6 +13,7 @@ import ExtractedEntities from "@/components/results/ExtractedEntities";
 import NextSteps from "@/components/results/NextSteps";
 import HowItWorksModal from "@/components/modals/HowItWorksModal";
 import { AuditRequestError, requestAudit } from "@/lib/auditClient";
+import { packScreenshots } from "@/lib/image";
 import type {
     AuditEvent,
     AuditMode,
@@ -27,7 +28,7 @@ export default function HomePage() {
     const [tabIndex, setTabIndex] = useState(0);
     const [url, setUrl] = useState("");
     const [text, setText] = useState("");
-    const [screenshot, setScreenshot] = useState<Screenshot | null>(null);
+    const [screenshots, setScreenshots] = useState<Screenshot[]>([]);
     const [status, setStatus] = useState<AuditStatus>("idle");
     const [stepDetails, setStepDetails] = useState<string[]>([]);
     const [result, setResult] = useState<AuditResponse | null>(null);
@@ -66,8 +67,8 @@ export default function HomePage() {
             input = url;
         } else if (tabIndex === 1) {
             input = text;
-        } else if (screenshot) {
-            input = screenshot.dataUrl;
+        } else if (screenshots.length > 0) {
+            input = packScreenshots(screenshots);
         }
 
         if (!input.trim()) {
@@ -111,7 +112,7 @@ export default function HomePage() {
         setResult(null);
         setUrl("");
         setText("");
-        setScreenshot(null);
+        setScreenshots([]);
         setIsBlocked(false);
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -120,7 +121,7 @@ export default function HomePage() {
         <div className="min-h-screen bg-[var(--bg)] overflow-x-clip">
             <Header onOpenHowItWorks={() => setIsHowOpen(true)} />
             <main className="mx-auto max-w-[1160px] px-6 sm:px-8">
-                <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 pt-14 sm:pt-20 pb-12">
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-12 lg:gap-16 pt-14 sm:pt-20 pb-12">
                     <HeroIntro />
                     <AuditForm
                         tabIndex={tabIndex}
@@ -130,8 +131,8 @@ export default function HomePage() {
                         isBlocked={isBlocked}
                         text={text}
                         onTextChange={setText}
-                        screenshot={screenshot}
-                        onScreenshotChange={setScreenshot}
+                        screenshots={screenshots}
+                        onScreenshotsChange={setScreenshots}
                         status={status}
                         onSubmit={handleSubmit}
                         error={error}

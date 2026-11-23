@@ -15,8 +15,8 @@ type AuditFormProps = {
     onUrlChange: (value: string) => void;
     text: string;
     onTextChange: (value: string) => void;
-    screenshot: Screenshot | null;
-    onScreenshotChange: (value: Screenshot | null) => void;
+    screenshots: Screenshot[];
+    onScreenshotsChange: (value: Screenshot[]) => void;
     status: AuditStatus;
     onSubmit: () => void;
     error: string;
@@ -34,8 +34,8 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
  * @param {Function} onUrlChange - Receives the new URL value
  * @param {string} text - Pasted description value
  * @param {Function} onTextChange - Receives the new description value
- * @param {Screenshot | null} screenshot - Prepared screenshot, null when none
- * @param {Function} onScreenshotChange - Receives the prepared screenshot, or null to clear it
+ * @param {Screenshot[]} screenshots - Prepared screenshots, up to 3
+ * @param {Function} onScreenshotsChange - Receives the new list after an image is added or removed
  * @param {string} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
  * @param {Function} onSubmit - Starts the audit
  * @param {string} error - Message shown under the button, empty hides it
@@ -49,8 +49,8 @@ export default function AuditForm({
     onUrlChange,
     text,
     onTextChange,
-    screenshot,
-    onScreenshotChange,
+    screenshots,
+    onScreenshotsChange,
     status,
     onSubmit,
     error,
@@ -68,7 +68,7 @@ export default function AuditForm({
             return text.trim().length > 20;
         }
 
-        return screenshot !== null;
+        return screenshots.length > 0;
     }
 
     const tabButtons = tabLabels.map((label) => (
@@ -90,7 +90,7 @@ export default function AuditForm({
     return (
         <div
             id="audit-input"
-            className="lg:sticky lg:top-[88px] self-start"
+            className="min-w-0 lg:sticky lg:top-[88px] self-start"
         >
             <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[12px] overflow-hidden">
                 {isBusy ? (
@@ -115,8 +115,8 @@ export default function AuditForm({
                         </TabPanel>
                         <TabPanel className="p-6">
                             <ScreenshotPanel
-                                screenshot={screenshot}
-                                onScreenshotChange={onScreenshotChange}
+                                screenshots={screenshots}
+                                onScreenshotsChange={onScreenshotsChange}
                             />
                         </TabPanel>
                     </TabPanels>

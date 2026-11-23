@@ -2,7 +2,7 @@ import type { Screenshot } from "@/types/audit";
 
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const MAX_DATA_URL_CHARS = 2_500_000;
+const MAX_DATA_URL_CHARS = 1_300_000;
 const ATTEMPTS = [
     { maxSide: 1600, quality: 0.85 },
     { maxSide: 1400, quality: 0.75 },
@@ -10,6 +10,16 @@ const ATTEMPTS = [
 ];
 
 export const IMAGE_ACCEPT = ACCEPTED_TYPES.join(",");
+export const MAX_SCREENSHOTS = 3;
+
+/*
+ * DOCU: Packs prepared screenshots into the single text value sent to the audit route
+ * @param {Screenshot[]} screenshots - Prepared screenshots, in reading order
+ * @returns {string} - JSON list of the image data URLs
+ */
+export function packScreenshots(screenshots: Screenshot[]): string {
+    return JSON.stringify(screenshots.map((shot) => shot.dataUrl));
+}
 
 /*
  * DOCU: Draws an image on a white canvas at a limited size and exports it as a JPEG data URL

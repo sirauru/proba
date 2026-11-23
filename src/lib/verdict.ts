@@ -26,7 +26,7 @@ export async function buildVerdict(
     const result = scoreAudit({
         details,
         check,
-        sourceCount: sources.length,
+        sources,
         labels: evidence?.labels ?? [],
         labelsAvailable: evidence !== null,
     });
