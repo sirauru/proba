@@ -36,7 +36,8 @@ export type AuditErrorCode =
     | "BLOCKED"
     | "FETCH_FAILED"
     | "NO_JOB_FOUND"
-    | "AI_FAILED";
+    | "AI_FAILED"
+    | "RATE_LIMITED";
 
 export type JobDetails = {
     company: string;
@@ -72,6 +73,7 @@ export type Verdict = {
     risk: string;
     findings: string[];
     summary: string;
+    analyzed: boolean;
 };
 
 export type AuditResponse = {

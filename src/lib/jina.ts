@@ -16,7 +16,7 @@ const TRACKING_PARAM =
  * @param {URL} url - Parsed job link
  * @returns {string} - Link without hash and tracking parameters
  */
-function cleanJobUrl(url: URL): string {
+export function cleanJobUrl(url: URL): string {
     const cleaned = new URL(url.href);
 
     cleaned.hash = "";

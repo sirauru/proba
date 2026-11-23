@@ -37,5 +37,6 @@ export async function buildVerdict(
         risk,
         findings: result.findings,
         summary: [HEADLINES[risk], evidence?.summary].filter(Boolean).join(" "),
+        analyzed: evidence !== null,
     };
 }

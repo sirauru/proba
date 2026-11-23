@@ -1,10 +1,19 @@
 import { AuditError } from "@/lib/auditError";
+import { buildCacheKey, getCachedAudit, saveCachedAudit } from "@/lib/cache";
 import { runAudit } from "@/lib/pipeline";
-import type { AuditEvent, AuditMode, AuditRequest } from "@/types/audit";
+import { checkLimits, getVisitorId } from "@/lib/rateLimit";
+import type {
+    AuditEvent,
+    AuditMode,
+    AuditRequest,
+    AuditResponse,
+} from "@/types/audit";
 
 export const maxDuration = 60;
 
 const validModes: string[] = ["url", "text", "screenshot"];
+
+type Send = (event: AuditEvent) => void;
 
 /*
  * DOCU: Builds a JSON error response for input that is rejected before the audit starts
@@ -16,30 +25,11 @@ function rejectInput(error: string): Response {
 }
 
 /*
- * DOCU: Validates the request, then runs the audit and streams its progress as one JSON line per event
- * @param {Request} request - JSON body shaped as { mode, input }
- * @returns {Promise<Response>} - 400 JSON error for bad input, otherwise a stream of stage, detail, and then result or error events
+ * DOCU: Runs a task and streams its events as one JSON line each, ending with a result or an error event
+ * @param {(send: Send) => Promise<AuditResponse>} task - Work that reports progress through send and returns the audit result
+ * @returns {Response} - Newline delimited JSON stream
  */
-export async function POST(request: Request) {
-    let body: Partial<AuditRequest>;
-
-    try {
-        body = await request.json();
-    } catch {
-        return rejectInput("Request body must be valid JSON");
-    }
-
-    if (!body.mode || !validModes.includes(body.mode)) {
-        return rejectInput("Invalid mode");
-    }
-
-    const mode: AuditMode = body.mode;
-    const input = typeof body.input === "string" ? body.input.trim() : "";
-
-    if (!input) {
-        return rejectInput("Input is required");
-    }
-
+function streamAudit(task: (send: Send) => Promise<AuditResponse>): Response {
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
         async start(controller) {
@@ -54,7 +44,7 @@ export async function POST(request: Request) {
             }
 
             try {
-                send({ type: "result", data: await runAudit(mode, input, send) });
+                send({ type: "result", data: await task(send) });
             } catch (caught) {
                 if (caught instanceof AuditError) {
                     send({
@@ -84,5 +74,58 @@ export async function POST(request: Request) {
             "Content-Type": "application/x-ndjson; charset=utf-8",
             "Cache-Control": "no-store",
         },
+    });
+}
+
+/*
+ * DOCU: Validates the request, answers from the cache when possible, applies the rate limits, and otherwise runs the audit
+ * @param {Request} request - JSON body shaped as { mode, input }
+ * @returns {Promise<Response>} - 400 for bad input, 429 when a limit is reached, otherwise a stream of stage, detail, and then result or error events
+ */
+export async function POST(request: Request) {
+    let body: Partial<AuditRequest>;
+
+    try {
+        body = await request.json();
+    } catch {
+        return rejectInput("Request body must be valid JSON");
+    }
+
+    if (!body.mode || !validModes.includes(body.mode)) {
+        return rejectInput("Invalid mode");
+    }
+
+    const mode: AuditMode = body.mode;
+    const input = typeof body.input === "string" ? body.input.trim() : "";
+
+    if (!input) {
+        return rejectInput("Input is required");
+    }
+
+    const cacheKey = buildCacheKey(mode, input);
+    const cached = await getCachedAudit(cacheKey);
+
+    if (cached) {
+        return streamAudit(async () => cached);
+    }
+
+    const limit = await checkLimits(getVisitorId(request));
+
+    if (!limit.allowed) {
+        return Response.json(
+            { error: limit.message, code: "RATE_LIMITED" },
+            {
+                status: 429,
+                headers: { "Retry-After": String(limit.retryAfterSeconds) },
+            }
+        );
+    }
+
+    return streamAudit(async (send) => {
+        const response = await runAudit(mode, input, send);
+
+        await saveCachedAudit(cacheKey, response);
+
+        return response;
     });
 }
