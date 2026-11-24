@@ -4,7 +4,7 @@ import { cleanJobUrl } from "./jina";
 import { getRedis } from "./redis";
 import type { AuditMode, AuditResponse } from "@/types/audit";
 
-const KEY_PREFIX = "audit:v2";
+const KEY_PREFIX = "audit:v3";
 const FULL_TTL_SECONDS = 24 * 60 * 60;
 const SHORT_TTL_SECONDS = 60 * 60;
 

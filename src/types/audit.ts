@@ -39,11 +39,24 @@ export type AuditErrorCode =
     | "AI_FAILED"
     | "RATE_LIMITED";
 
+export type RedFlagType =
+    | "upfront_payment"
+    | "personal_info"
+    | "chat_app_only"
+    | "guaranteed_hire";
+
+export type RedFlag = {
+    type: RedFlagType;
+    quote: string;
+    verified: boolean;
+};
+
 export type JobDetails = {
     company: string;
     role: string;
     email: string;
     website: string;
+    redFlags: RedFlag[];
 };
 
 export type DomainCheck = {

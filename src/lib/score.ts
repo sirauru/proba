@@ -3,6 +3,8 @@ import type {
     DomainCheck,
     EvidenceLabel,
     JobDetails,
+    RedFlag,
+    RedFlagType,
     Source,
 } from "@/types/audit";
 
@@ -16,6 +18,20 @@ const LOW_RISK_FROM = 70;
 const MEDIUM_RISK_FROM = 40;
 const MIN_PROFILE_PLATFORMS = 2;
 const PROFILE_HOSTS = ["indeed.com", "glassdoor.com", "jobstreet.com"];
+const MAX_FLAG_PENALTY = 50;
+const UNVERIFIED_FACTOR = 0.5;
+const FLAG_PENALTY: Record<RedFlagType, number> = {
+    upfront_payment: 35,
+    personal_info: 15,
+    chat_app_only: 10,
+    guaranteed_hire: 10,
+};
+const FLAG_TEXT: Record<RedFlagType, string> = {
+    upfront_payment: "The post asks for a payment",
+    personal_info: "The post asks for sensitive personal details",
+    chat_app_only: "The post sends applicants to a chat app",
+    guaranteed_hire: "The post promises a job with no interview",
+};
 
 type ScoreInput = {
     details: JobDetails;
@@ -92,6 +108,29 @@ function countProfilePlatforms(sources: Source[]): number {
 }
 
 /*
+ * DOCU: Turns the scam signs found in the post into a score penalty and readable findings.
+ * Signs read from a screenshot cannot be checked against text, so they count half.
+ * @param {RedFlag[]} flags - Scam signs with their quotes
+ * @returns {{ penalty: number; findings: string[] }} - Points to subtract, at most 50, and one finding per sign
+ */
+function applyRedFlags(flags: RedFlag[]): {
+    penalty: number;
+    findings: string[];
+} {
+    let penalty = 0;
+    const findings = flags.map((flag) => {
+        penalty +=
+            FLAG_PENALTY[flag.type] * (flag.verified ? 1 : UNVERIFIED_FACTOR);
+
+        const origin = flag.verified ? "" : " (read from the screenshot)";
+
+        return `${FLAG_TEXT[flag.type]}${origin}: "${flag.quote}"`;
+    });
+
+    return { penalty: Math.min(MAX_FLAG_PENALTY, penalty), findings };
+}
+
+/*
  * DOCU: Builds the trust score from fixed rules over the domain checks and the labeled web sources.
  * A company with its own website and profiles on several review sites counts as established and gets a higher cap
  * when the post shows no contact details.
@@ -102,6 +141,7 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
     const { details, check, labels, sources, labelsAvailable } = input;
     const findings: string[] = [];
     const hasDomainWarnings = check.flags.length > 0;
+    const hasPostWarnings = details.redFlags.length > 0;
     let score = BASE_SCORE;
     let established = false;
 
@@ -116,6 +156,11 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
     }
 
     findings.push(...check.flags);
+
+    const postFlags = applyRedFlags(details.redFlags);
+
+    findings.push(...postFlags.findings);
+    score -= postFlags.penalty;
 
     if (check.lookalike) {
         score -= 35;
@@ -135,7 +180,7 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
         score -= 10;
     }
 
-    if (!hasDomainWarnings) {
+    if (!hasDomainWarnings && !hasPostWarnings) {
         if (check.emailMatchesWebsite === true) {
             score += 5;
             findings.push("Contact email matches the company website");
@@ -189,7 +234,8 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
             officialSite !== "" &&
             platforms >= MIN_PROFILE_PLATFORMS &&
             accused === 0 &&
-            !hasDomainWarnings;
+            !hasDomainWarnings &&
+            !hasPostWarnings;
 
         if (established) {
             score += 10;
@@ -205,7 +251,8 @@ export function scoreAudit(input: ScoreInput): ScoreResult {
             positive >= 2 &&
             positive > negative &&
             accused === 0 &&
-            !hasDomainWarnings
+            !hasDomainWarnings &&
+            !hasPostWarnings
         ) {
             score += 10;
             findings.push("Employee reviews are mostly positive");
