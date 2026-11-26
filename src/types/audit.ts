@@ -98,6 +98,13 @@ export type Finding = {
     text: string;
 };
 
+export type CareersStatus = "found" | "not_found" | "skipped";
+
+export type CareersCheck = {
+    status: CareersStatus;
+    url: string;
+};
+
 export type Verdict = {
     label: VerdictLabel;
     findings: Finding[];
@@ -109,6 +116,7 @@ export type AuditResponse = {
     sources: Source[];
     details: JobDetails;
     domainCheck: DomainCheck;
+    careers: CareersCheck;
     verdict: Verdict;
 };
 

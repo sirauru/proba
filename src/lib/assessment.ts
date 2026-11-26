@@ -1,5 +1,6 @@
 import { companyTokens, domainName, rootDomain } from "./domainCheck";
 import type {
+    CareersCheck,
     DomainCheck,
     EvidenceLabel,
     Finding,
@@ -25,6 +26,7 @@ type AssessInput = {
     details: JobDetails;
     check: DomainCheck;
     labels: EvidenceLabel[];
+    careers: CareersCheck;
     sources: Source[];
     labelsAvailable: boolean;
 };
@@ -50,7 +52,7 @@ type LabelInput = {
  * @param {string[]} tokens - Lowercase words of the company name
  * @returns {string} - Registrable domain of the company site, empty when no source comes from it
  */
-function findOfficialSite(sources: Source[], tokens: string[]): string {
+export function findOfficialSite(sources: Source[], tokens: string[]): string {
     if (tokens.length === 0) {
         return "";
     }
@@ -145,11 +147,12 @@ function determineLabel(input: LabelInput): VerdictLabel {
 /*
  * DOCU: Builds the verdict label and the findings from fixed rules over the post, the domain checks, and the labeled web sources.
  * Findings are grouped by kind: verified facts, warning signs, things that could not be verified, and workplace reputation.
- * @param {AssessInput} input - Job details, domain check, source labels, sources, and whether the labels could be read
+ * @param {AssessInput} input - Job details, domain check, source labels, careers check, sources, and whether the labels could be read
  * @returns {Assessment} - Verdict label and the findings that explain it
  */
 export function assessAudit(input: AssessInput): Assessment {
-    const { details, check, labels, sources, labelsAvailable } = input;
+    const { details, check, labels, careers, sources, labelsAvailable } =
+        input;
     const findings: Finding[] = [];
     const hasDomainWarnings = check.flags.length > 0;
     const hasPostWarnings = details.redFlags.length > 0;
@@ -249,7 +252,19 @@ export function assessAudit(input: AssessInput): Assessment {
         established,
     });
 
-    if (label === "LIKELY_LEGITIMATE" && !check.hasContactDetails) {
+    if (careers.status === "found") {
+        if (!hasDomainWarnings && !hasPostWarnings) {
+            add(
+                "verified",
+                `A page on the company's own site mentions this role: ${careers.url}`
+            );
+        }
+    } else if (careers.status === "not_found") {
+        add(
+            "unverified",
+            "No page on the company's own site mentioned this role, though careers pages are often missing from search"
+        );
+    } else if (label === "LIKELY_LEGITIMATE" && !check.hasContactDetails) {
         add("unverified", "The listing itself could not be verified from the post");
     }
 

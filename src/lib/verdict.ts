@@ -1,6 +1,7 @@
 import { assessAudit } from "./assessment";
 import { labelSources } from "./evidenceLabels";
 import type {
+    CareersCheck,
     DomainCheck,
     JobDetails,
     Source,
@@ -20,6 +21,7 @@ const HEADLINES: Record<VerdictLabel, string> = {
  * @param {JobDetails} details - Company, role, email, website, and scam signs from the post
  * @param {DomainCheck} check - Domain and email check result
  * @param {Source[]} sources - Web sources found for the company
+ * @param {CareersCheck} careers - Result of the search on the company's own site
  * @param {number} budgetMs - Time left for the AI call in milliseconds
  * @returns {Promise<Verdict>} - Label, findings, and a short summary
  */
@@ -27,6 +29,7 @@ export async function buildVerdict(
     details: JobDetails,
     check: DomainCheck,
     sources: Source[],
+    careers: CareersCheck,
     budgetMs: number
 ): Promise<Verdict> {
     const evidence = await labelSources(details.company, sources, budgetMs);
@@ -35,6 +38,7 @@ export async function buildVerdict(
         check,
         sources,
         labels: evidence?.labels ?? [],
+        careers,
         labelsAvailable: evidence !== null,
     });
 

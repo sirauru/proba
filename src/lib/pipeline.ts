@@ -1,5 +1,7 @@
+import { findOfficialSite } from "./assessment";
 import { AuditError } from "./auditError";
-import { checkDomains } from "./domainCheck";
+import { checkCareers } from "./careers";
+import { checkDomains, companyTokens } from "./domainCheck";
 import { findEvidence } from "./evidence";
 import { extractJobDetails } from "./extractJob";
 import { readJobUrl } from "./jina";
@@ -9,6 +11,7 @@ import type {
     AuditEvent,
     AuditMode,
     AuditResponse,
+    CareersCheck,
     DomainCheck,
     JobDetails,
 } from "@/types/audit";
@@ -73,21 +76,36 @@ function describeDomainCheck(check: DomainCheck): string {
 }
 
 /*
- * DOCU: Writes the progress line for the web search step
+ * DOCU: Writes the progress line for the web search step, with the careers result when the company site was searched
  * @param {number} count - Number of sources found
- * @returns {string} - Source count in words
+ * @param {CareersCheck} careers - Result of the search on the company's own site
+ * @param {string} officialDomain - Company site domain, empty when none was found
+ * @returns {string} - Source count in words, then the careers result after a bullet
  */
-function describeSources(count: number): string {
-    if (count === 0) {
-        return "no sources found";
+function describeSources(
+    count: number,
+    careers: CareersCheck,
+    officialDomain: string
+): string {
+    const sources =
+        count === 0
+            ? "no sources found"
+            : `${count} ${count === 1 ? "source" : "sources"} found`;
+
+    if (careers.status === "found") {
+        return `${sources} • listing found on ${officialDomain}`;
     }
 
-    return `${count} ${count === 1 ? "source" : "sources"} found`;
+    if (careers.status === "not_found") {
+        return `${sources} • listing not found on ${officialDomain}`;
+    }
+
+    return sources;
 }
 
 /*
  * DOCU: Runs the full audit and reports each stage as it happens.
- * The domain check and the web search run at the same time.
+ * The domain check and the web search run at the same time. The careers search runs after them, since the official site comes from the sources.
  * @param {AuditMode} mode - url, text, or screenshot
  * @param {string} input - Link, pasted text, or screenshot data URL
  * @param {Emit} emit - Receives stage and detail events while the audit runs
@@ -118,12 +136,24 @@ export async function runAudit(
         }),
         findEvidence(details).then((found) => {
             searchDone = true;
-            emit({ type: "detail", step: 2, text: describeSources(found.length) });
 
             return found;
         }),
     ]);
 
+    emit({ type: "stage", stage: "scanning" });
+
+    const officialDomain = findOfficialSite(
+        sources,
+        companyTokens(details.company)
+    );
+    const careers = await checkCareers(details, officialDomain);
+
+    emit({
+        type: "detail",
+        step: 2,
+        text: describeSources(sources.length, careers, officialDomain),
+    });
     emit({ type: "stage", stage: "synthesizing" });
 
     const labelBudget = Math.min(
@@ -134,8 +164,9 @@ export async function runAudit(
         details,
         domainCheck,
         sources,
+        careers,
         labelBudget
     );
 
-    return { sources, details, domainCheck, verdict };
+    return { sources, details, domainCheck, careers, verdict };
 }
