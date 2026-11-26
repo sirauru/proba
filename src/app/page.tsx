@@ -5,7 +5,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import HeroIntro from "@/components/hero/HeroIntro";
 import AuditForm from "@/components/audit/AuditForm";
-import ScoreSummary from "@/components/results/ScoreSummary";
+import VerdictSummary from "@/components/results/VerdictSummary";
 import DomainMismatchTable from "@/components/results/DomainMismatchTable";
 import SourceCitations from "@/components/results/SourceCitations";
 import PipelineSteps from "@/components/results/PipelineSteps";
@@ -146,9 +146,8 @@ export default function HomePage() {
                     >
                         <div className="py-10 sm:py-14 grid lg:grid-cols-[minmax(0,1fr)_300px] gap-12">
                             <div className="min-w-0">
-                                <ScoreSummary
-                                    score={result.verdict.score}
-                                    risk={result.verdict.risk}
+                                <VerdictSummary
+                                    label={result.verdict.label}
                                     findings={result.verdict.findings}
                                     summary={result.verdict.summary}
                                     sourceCount={result.sources.length}
@@ -167,7 +166,7 @@ export default function HomePage() {
                                     tabIndex={tabIndex}
                                     onReset={handleReset}
                                 />
-                                <NextSteps risk={result.verdict.risk} />
+                                <NextSteps label={result.verdict.label} />
                             </div>
                         </div>
                     </section>

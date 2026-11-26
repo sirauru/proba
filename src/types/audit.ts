@@ -81,10 +81,26 @@ export type EvidenceLabel =
     | "reviews_negative"
     | "neutral";
 
+export type VerdictLabel =
+    | "LIKELY_LEGITIMATE"
+    | "SUSPICIOUS"
+    | "LIKELY_SCAM"
+    | "UNVERIFIED";
+
+export type FindingKind =
+    | "verified"
+    | "warning"
+    | "unverified"
+    | "reputation";
+
+export type Finding = {
+    kind: FindingKind;
+    text: string;
+};
+
 export type Verdict = {
-    score: number;
-    risk: string;
-    findings: string[];
+    label: VerdictLabel;
+    findings: Finding[];
     summary: string;
     analyzed: boolean;
 };

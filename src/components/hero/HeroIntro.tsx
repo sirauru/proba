@@ -11,8 +11,8 @@ const steps = [
         text: "Domain age, email mismatch, Reddit, Glassdoor, WHOIS, SEC filings.",
     },
     {
-        title: "Get a verifiable score",
-        text: "Trust & Safety Score 0-100 with clickable source links you can check.",
+        title: "Get a clear verdict",
+        text: "Likely legitimate, suspicious, likely scam, or unverified, with source links to check.",
     },
 ];
 

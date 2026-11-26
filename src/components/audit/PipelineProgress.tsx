@@ -28,8 +28,8 @@ const steps = [
         finished: "Scanned Reddit, Glassdoor, Indeed discussions:",
     },
     {
-        running: "Synthesizing Trust & Safety Score with source citations...",
-        finished: "Synthesized Trust & Safety Score",
+        running: "Building the verdict from the evidence...",
+        finished: "Built the verdict",
     },
 ];
 

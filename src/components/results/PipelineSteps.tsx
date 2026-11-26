@@ -2,7 +2,7 @@ const steps = [
     { label: "Extracted", sub: "Company, role, domain" },
     { label: "Domain Check", sub: "WHOIS, age, SSL" },
     { label: "Web Discussions", sub: "Reddit, Indeed" },
-    { label: "Review Synthesis", sub: "Score 0-100" },
+    { label: "Review Synthesis", sub: "Verdict" },
 ];
 
 export default function PipelineSteps() {
