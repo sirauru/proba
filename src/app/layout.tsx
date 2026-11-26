@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
     subsets: ["latin"],
     weight: ["400", "500", "600"],
     variable: "--font-inter",
+    display: "swap",
+});
+
+const jakarta = Plus_Jakarta_Sans({
+    subsets: ["latin"],
+    weight: ["700", "800"],
+    variable: "--font-display",
     display: "swap",
 });
 
@@ -21,7 +28,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }) {
     return (
-        <html lang="en" className={inter.variable}>
+        <html lang="en" className={`${inter.variable} ${jakarta.variable}`}>
             <body suppressHydrationWarning>{children}</body>
         </html>
     );

@@ -37,7 +37,8 @@ export type AuditErrorCode =
     | "FETCH_FAILED"
     | "NO_JOB_FOUND"
     | "AI_FAILED"
-    | "RATE_LIMITED";
+    | "RATE_LIMITED"
+    | "CANCELLED";
 
 export type RedFlagType =
     | "upfront_payment"

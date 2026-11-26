@@ -159,7 +159,7 @@ export default function DomainMismatchTable({
         return (
             <Fragment key={row.label}>
                 <dt className={labelCell}>{row.label}</dt>
-                <dd className={`px-4 py-3 ${valueStyle}`}>
+                <dd className={`px-4 py-3 min-w-0 break-words ${valueStyle}`}>
                     {row.value}
                     {row.badge && (
                         <>

@@ -20,6 +20,11 @@
     -webkit-font-smoothing: antialiased;
 }
 
+.font-display,
+.font-display * {
+    font-family: var(--font-display), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
 body {
     background: var(--bg);
     color: var(--text);

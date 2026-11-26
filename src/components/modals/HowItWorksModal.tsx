@@ -12,11 +12,11 @@ import {
 const steps = [
     {
         title: "1. Extraction",
-        text: "Automatically extracts the company name, role, recruiter email, and domain from URLs, pasted text, or screenshots using local parsing.",
+        text: "Automatically extracts the company name, role, recruiter email, and domain from URLs, pasted text, or screenshots using an AI model.",
     },
     {
         title: "2. Parallel checks",
-        text: "Domain registration date, email mismatch, Reddit discussions, Glassdoor reviews, JobStreet verification, and SEC records are checked in parallel.",
+        text: "Domain registration date, email mismatch, web discussions, employee reviews, and the company's own careers page are checked.",
     },
     {
         title: "3. Verifiable synthesis",
@@ -86,6 +86,21 @@ export default function HowItWorksModal({
                                             processes the provided content
                                             using a vision model instead of
                                             failing silently.
+                                        </p>
+                                    </aside>
+                                    <aside className="rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] p-4">
+                                        <h3 className="text-[12px] font-medium text-[var(--text)]">
+                                            Privacy
+                                        </h3>
+                                        <p className="mt-1 text-[12px]">
+                                            The post text or screenshots are
+                                            sent to AI providers, and the
+                                            company name is sent to a search
+                                            service. Free AI providers may
+                                            keep prompts. Results are cached
+                                            for up to 24 hours. VeripsAI has
+                                            no accounts and does not store
+                                            personal profiles.
                                         </p>
                                     </aside>
                                 </div>

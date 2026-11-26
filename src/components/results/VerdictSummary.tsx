@@ -23,6 +23,56 @@ const LABEL_COLOR: Record<VerdictLabel, string> = {
     UNVERIFIED: "text-[var(--text-secondary)]",
 };
 
+const FINDING_COLOR: Record<FindingKind, string> = {
+    verified: "text-green-600",
+    warning: "text-amber-600",
+    unverified: "text-[var(--text-tertiary)]",
+    reputation: "text-yellow-500",
+};
+
+/*
+ * DOCU: Icon shown before a finding
+ * @param {FindingKind} kind - Picks the icon shape and color
+ */
+function FindingIcon({ kind }: { kind: FindingKind }) {
+    return (
+        <svg
+            className={`w-4 h-4 shrink-0 mt-[2px] ${FINDING_COLOR[kind]}`}
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            {kind === "verified" && (
+                <>
+                    <circle cx="10" cy="10" r="7.5" />
+                    <path d="M6.8 10.2l2.2 2.2 4.2-4.4" />
+                </>
+            )}
+            {kind === "warning" && (
+                <>
+                    <path d="M10 3.2l7 12.3H3L10 3.2z" />
+                    <path d="M10 8.4v3.2" />
+                    <path d="M10 13.6h.01" />
+                </>
+            )}
+            {kind === "unverified" && (
+                <>
+                    <circle cx="10" cy="10" r="7.5" />
+                    <path d="M8.2 8a1.9 1.9 0 113 1.5c-.7.5-1.2.9-1.2 1.7" />
+                    <path d="M10 13.7h.01" />
+                </>
+            )}
+            {kind === "reputation" && (
+                <path d="M10 3l2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 13.8 5.8 16l.8-4.7L3.2 8l4.7-.7L10 3z" />
+            )}
+        </svg>
+    );
+}
+
 const GROUPS: { kind: FindingKind; title: string }[] = [
     { kind: "verified", title: "Verified" },
     { kind: "warning", title: "Warning signs" },
@@ -105,8 +155,10 @@ export default function VerdictSummary({
                 <ul className="space-y-2 text-[13px] leading-[1.5] text-[var(--text-secondary)]">
                     {items.map((item) => (
                         <li key={item.text} className="flex gap-2">
-                            <span className="text-[var(--text-tertiary)]">—</span>
-                            {item.text}
+                            <FindingIcon kind={item.kind} />
+                            <span className="min-w-0 break-words">
+                                {item.text}
+                            </span>
                         </li>
                     ))}
                 </ul>

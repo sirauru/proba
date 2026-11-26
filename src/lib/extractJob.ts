@@ -147,25 +147,15 @@ export async function extractJobDetails(jobText: string): Promise<JobDetails> {
         isJsonReply
     );
 
-    try {
-        const details = toJobDetails(raw, "text", jobText);
-        const hasPayment = details.redFlags.some(
-            (flag) => flag.type === "upfront_payment"
-        );
-        const payment = hasPayment ? null : findPaymentRequest(jobText);
+    const details = toJobDetails(raw, "text", jobText);
+    const hasPayment = details.redFlags.some(
+        (flag) => flag.type === "upfront_payment"
+    );
+    const payment = hasPayment ? null : findPaymentRequest(jobText);
 
-        if (payment) {
-            details.redFlags.push(payment);
-        }
-
-        return details;
-    } catch (error) {
-        if (error instanceof AuditError && error.code === "NO_JOB_FOUND") {
-            console.warn(
-                `No job found in ${jobText.length} characters: ${jobText.slice(0, 300)}`
-            );
-        }
-
-        throw error;
+    if (payment) {
+        details.redFlags.push(payment);
     }
+
+    return details;
 }

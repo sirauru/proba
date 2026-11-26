@@ -37,6 +37,7 @@ export default function HomePage() {
     const [isHowOpen, setIsHowOpen] = useState(false);
 
     const resultsRef = useRef<HTMLElement>(null);
+    const auditAbortRef = useRef<AbortController | null>(null);
 
     useEffect(() => {
         if (status === "done") {
@@ -61,6 +62,14 @@ export default function HomePage() {
     }
 
     async function handleSubmit() {
+        const isRunning =
+            auditAbortRef.current !== null ||
+            (status !== "idle" && status !== "done");
+
+        if (isRunning) {
+            return;
+        }
+
         let input = "";
 
         if (tabIndex === 0) {
@@ -75,6 +84,9 @@ export default function HomePage() {
             return;
         }
 
+        const controller = new AbortController();
+
+        auditAbortRef.current = controller;
         setError("");
         setIsBlocked(false);
         setStepDetails([]);
@@ -83,13 +95,18 @@ export default function HomePage() {
         try {
             const response = await requestAudit(
                 { mode: modes[tabIndex], input },
-                handleEvent
+                handleEvent,
+                controller.signal
             );
 
             setResult(response);
             setStatus("done");
         } catch (caught) {
             setStatus("idle");
+
+            if (caught instanceof AuditRequestError && caught.code === "CANCELLED") {
+                return;
+            }
 
             if (caught instanceof AuditRequestError && caught.code === "BLOCKED") {
                 setIsBlocked(true);
@@ -99,7 +116,13 @@ export default function HomePage() {
             setError(
                 caught instanceof Error ? caught.message : "Audit failed. Try again."
             );
+        } finally {
+            auditAbortRef.current = null;
         }
+    }
+
+    function handleCancel() {
+        auditAbortRef.current?.abort();
     }
 
     function handleUrlChange(value: string) {
@@ -121,7 +144,7 @@ export default function HomePage() {
         <div className="min-h-screen bg-[var(--bg)] overflow-x-clip">
             <Header onOpenHowItWorks={() => setIsHowOpen(true)} />
             <main className="mx-auto max-w-[1160px] px-6 sm:px-8">
-                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-12 lg:gap-16 pt-14 sm:pt-20 pb-12">
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-12 lg:gap-16 pt-12 sm:pt-16 pb-12">
                     <HeroIntro />
                     <AuditForm
                         tabIndex={tabIndex}
@@ -135,6 +158,7 @@ export default function HomePage() {
                         onScreenshotsChange={setScreenshots}
                         status={status}
                         onSubmit={handleSubmit}
+                        onCancel={handleCancel}
                         error={error}
                         stepDetails={stepDetails}
                     />

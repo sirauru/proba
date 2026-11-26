@@ -19,6 +19,7 @@ type AuditFormProps = {
     onScreenshotsChange: (value: Screenshot[]) => void;
     status: AuditStatus;
     onSubmit: () => void;
+    onCancel: () => void;
     error: string;
     isBlocked: boolean;
     stepDetails: string[];
@@ -38,6 +39,7 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
  * @param {Function} onScreenshotsChange - Receives the new list after an image is added or removed
  * @param {string} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
  * @param {Function} onSubmit - Starts the audit
+ * @param {Function} onCancel - Aborts the running audit
  * @param {string} error - Message shown under the button, empty hides it
  * @param {boolean} isBlocked - True when the API reported a blocked platform
  * @param {string[]} stepDetails - Result text for each finished pipeline step
@@ -53,6 +55,7 @@ export default function AuditForm({
     onScreenshotsChange,
     status,
     onSubmit,
+    onCancel,
     error,
     isBlocked,
     stepDetails,
@@ -156,6 +159,14 @@ export default function AuditForm({
                         )}
                         {isBusy ? "Auditing, please wait..." : "Audit this job"}
                     </button>
+                    {isBusy && (
+                        <button
+                            onClick={onCancel}
+                            className="mt-2.5 w-full h-9 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-[13px] font-medium text-[var(--text)] hover:border-[var(--border-strong)] transition-colors"
+                        >
+                            Cancel
+                        </button>
+                    )}
                     <p className="mt-2.5 text-center text-[11px] text-[var(--text-tertiary)]">
                         Takes about 10 to 30 seconds. No signup required.
                     </p>

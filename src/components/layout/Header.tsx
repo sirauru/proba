@@ -26,6 +26,12 @@ export default function Header({ onOpenHowItWorks }: HeaderProps) {
                         </button>
                     </nav>
                 </div>
+                <button
+                    onClick={onOpenHowItWorks}
+                    className="md:hidden h-9 px-3 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"
+                >
+                    How it works
+                </button>
             </div>
         </header>
     );

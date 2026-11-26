@@ -39,18 +39,22 @@ export default function HeroIntro({ audits = [] }: { audits?: AuditRecord[] }) {
 
     return (
         <div className="pt-2">
-            <h1 className="text-[clamp(32px,5vw,56px)] font-semibold tracking-[-0.03em] leading-[0.95] text-[var(--text)]">
-                Is this job
+            <h1 className="font-display text-[clamp(30px,4vw,46px)] font-extrabold tracking-[-0.04em] leading-[1.02] text-[var(--text)]">
+                Make Every
                 <br />
-                real?
+                Application a
+                <br />
+                <span className="bg-gradient-to-r from-green-700 to-emerald-500 bg-clip-text text-transparent">
+                    Safer Choice
+                </span>
             </h1>
-            <p className="mt-6 text-[17px] leading-[1.6] text-[var(--text-secondary)] max-w-[420px]">
+            <p className="mt-4 text-[16px] leading-[1.5] text-[var(--text-secondary)] max-w-[420px]">
                 Paste a job link, description, or screenshot. VeripsAI
                 cross-checks live web discussions, employee reviews, and domain
                 records to flag scams, ghost jobs, and toxic workplaces.
             </p>
-            <div className="mt-10 hidden lg:block">
-                <ol className="border-t border-[var(--border)] pt-8 space-y-7 max-w-[420px]">
+            <div className="mt-6 hidden lg:block">
+                <ol className="border-t border-[var(--border)] pt-6 space-y-5 max-w-[420px]">
                     {stepItems}
                 </ol>
                 <RecentAudits audits={audits} />
