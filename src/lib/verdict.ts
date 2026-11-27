@@ -4,6 +4,7 @@ import type {
     CareersCheck,
     DomainCheck,
     JobDetails,
+    OfficialSiteCheck,
     Source,
     Verdict,
     VerdictLabel,
@@ -22,14 +23,16 @@ const HEADLINES: Record<VerdictLabel, string> = {
  * @param {DomainCheck} check - Domain and email check result
  * @param {Source[]} sources - Web sources found for the company
  * @param {CareersCheck} careers - Result of the search on the company's own site
+ * @param {OfficialSiteCheck} siteCheck - Age of the company site found in the sources
  * @param {number} budgetMs - Time left for the AI call in milliseconds
- * @returns {Promise<Verdict>} - Label, findings, and a short summary
+ * @returns {Promise<Verdict>} - Label, company and listing status, findings, and a short summary
  */
 export async function buildVerdict(
     details: JobDetails,
     check: DomainCheck,
     sources: Source[],
     careers: CareersCheck,
+    siteCheck: OfficialSiteCheck,
     budgetMs: number
 ): Promise<Verdict> {
     const evidence = await labelSources(details.company, sources, budgetMs);
@@ -39,11 +42,14 @@ export async function buildVerdict(
         sources,
         labels: evidence?.labels ?? [],
         careers,
+        siteCheck,
         labelsAvailable: evidence !== null,
     });
 
     return {
         label: result.label,
+        company: result.company,
+        listing: result.listing,
         findings: result.findings,
         summary: [HEADLINES[result.label], evidence?.summary]
             .filter(Boolean)

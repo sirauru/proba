@@ -52,12 +52,29 @@ export type RedFlag = {
     verified: boolean;
 };
 
+export type BoardProfile = {
+    rating: number;
+    reviewCount: number | null;
+};
+
+export type JobFacts = {
+    location: string;
+    setup: string;
+    employment: string;
+    salary: string;
+    posted: string;
+    verified: boolean;
+};
+
 export type JobDetails = {
     company: string;
     role: string;
     email: string;
     website: string;
     redFlags: RedFlag[];
+    boardProfile: BoardProfile | null;
+    facts: JobFacts;
+    isAgency: boolean;
 };
 
 export type DomainCheck = {
@@ -99,6 +116,12 @@ export type Finding = {
     text: string;
 };
 
+export type OfficialSiteCheck = {
+    domain: string;
+    registered: string;
+    ageDays: number | null;
+};
+
 export type CareersStatus = "found" | "not_found" | "skipped";
 
 export type CareersCheck = {
@@ -106,8 +129,14 @@ export type CareersCheck = {
     url: string;
 };
 
+export type CompanyStatus = "verified" | "partial" | "unverified" | "flagged";
+
+export type ListingStatus = "found" | "not_confirmed" | "warning";
+
 export type Verdict = {
     label: VerdictLabel;
+    company: CompanyStatus;
+    listing: ListingStatus;
     findings: Finding[];
     summary: string;
     analyzed: boolean;
@@ -118,6 +147,7 @@ export type AuditResponse = {
     details: JobDetails;
     domainCheck: DomainCheck;
     careers: CareersCheck;
+    siteCheck: OfficialSiteCheck;
     verdict: Verdict;
 };
 

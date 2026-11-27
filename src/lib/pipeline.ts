@@ -1,7 +1,7 @@
 import { findOfficialSite } from "./assessment";
 import { AuditError } from "./auditError";
 import { checkCareers } from "./careers";
-import { checkDomains, companyTokens } from "./domainCheck";
+import { checkDomains, checkOfficialSite } from "./domainCheck";
 import { findEvidence } from "./evidence";
 import { extractJobDetails } from "./extractJob";
 import { readJobUrl } from "./jina";
@@ -143,11 +143,11 @@ export async function runAudit(
 
     emit({ type: "stage", stage: "scanning" });
 
-    const officialDomain = findOfficialSite(
-        sources,
-        companyTokens(details.company)
-    );
-    const careers = await checkCareers(details, officialDomain);
+    const officialDomain = findOfficialSite(sources, details.company);
+    const [careers, siteCheck] = await Promise.all([
+        checkCareers(details, officialDomain),
+        checkOfficialSite(domainCheck.domain ? "" : officialDomain),
+    ]);
 
     emit({
         type: "detail",
@@ -165,8 +165,9 @@ export async function runAudit(
         domainCheck,
         sources,
         careers,
+        siteCheck,
         labelBudget
     );
 
-    return { sources, details, domainCheck, careers, verdict };
+    return { sources, details, domainCheck, careers, siteCheck, verdict };
 }

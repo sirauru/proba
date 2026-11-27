@@ -93,14 +93,15 @@ export default function HowItWorksModal({
                                             Privacy
                                         </h3>
                                         <p className="mt-1 text-[12px]">
-                                            The post text or screenshots are
-                                            sent to AI providers, and the
-                                            company name is sent to a search
-                                            service. Free AI providers may
-                                            keep prompts. Results are cached
-                                            for up to 24 hours. VeripsAI has
-                                            no accounts and does not store
-                                            personal profiles.
+                                            The links, text, and screenshots
+                                            submitted are processed to run
+                                            the audit and may be kept briefly
+                                            by the tools used. Results are
+                                            cached for up to 24 hours.
+                                            VeripsAI has no accounts and does
+                                            not store personal profiles.
+                                            Remove private details before
+                                            submitting.
                                         </p>
                                     </aside>
                                 </div>

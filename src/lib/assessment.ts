@@ -1,8 +1,11 @@
-import { companyTokens, domainName, rootDomain } from "./domainCheck";
+import { companyKeys, domainName, rootDomain } from "./domainCheck";
+import type { CompanyStatus, ListingStatus } from "@/types/audit";
 import type {
     CareersCheck,
+    BoardProfile,
     DomainCheck,
     EvidenceLabel,
+    OfficialSiteCheck,
     Finding,
     FindingKind,
     JobDetails,
@@ -14,6 +17,8 @@ import type {
 
 const OLD_DOMAIN_DAYS = 730;
 const MIN_PROFILE_PLATFORMS = 2;
+const MIN_RELIABLE_REVIEWS = 10;
+const COMPANY_SUFFIXES = ["inc", "corp", "co", "ltd", "llc", "group", "global", "ph"];
 const PROFILE_HOSTS = ["indeed.com", "glassdoor.com", "jobstreet.com"];
 const FLAG_TEXT: Record<RedFlagType, string> = {
     upfront_payment: "The post asks for a payment",
@@ -27,6 +32,7 @@ type AssessInput = {
     check: DomainCheck;
     labels: EvidenceLabel[];
     careers: CareersCheck;
+    siteCheck: OfficialSiteCheck;
     sources: Source[];
     labelsAvailable: boolean;
 };
@@ -34,6 +40,16 @@ type AssessInput = {
 type Assessment = {
     label: VerdictLabel;
     findings: Finding[];
+    company: CompanyStatus;
+    listing: ListingStatus;
+};
+
+type CompanyInput = {
+    flagged: boolean;
+    established: boolean;
+    hasOfficialSite: boolean;
+    platforms: number;
+    hasBoardProfile: boolean;
 };
 
 type LabelInput = {
@@ -46,18 +62,24 @@ type LabelInput = {
 };
 
 /*
- * DOCU: Finds a source that comes from the company's own website. The domain name must equal a word of the
- * company name or the whole name, so lookalike domains with extra words do not match.
+ * DOCU: Finds a source from the company's own website. The domain name must equal a brand name, with or without a suffix such as inc, so hiring-word lookalikes do not match.
  * @param {Source[]} sources - Web sources found for the company
- * @param {string[]} tokens - Lowercase words of the company name
+ * @param {string} company - Company name from the post
  * @returns {string} - Registrable domain of the company site, empty when no source comes from it
  */
-export function findOfficialSite(sources: Source[], tokens: string[]): string {
-    if (tokens.length === 0) {
+export function findOfficialSite(sources: Source[], company: string): string {
+    const keys = companyKeys(company);
+
+    if (keys.length === 0) {
         return "";
     }
 
-    const accepted = new Set([...tokens, tokens.join("")]);
+    const accepted = new Set(
+        keys.flatMap((key) => [
+            key,
+            ...COMPANY_SUFFIXES.map((suffix) => `${key}${suffix}`),
+        ])
+    );
 
     for (const source of sources) {
         const domain = rootDomain(source.source);
@@ -101,6 +123,66 @@ function describeRedFlags(flags: RedFlag[]): string[] {
 
         return `${FLAG_TEXT[flag.type]}${origin}: "${flag.quote}"`;
     });
+}
+
+/*
+ * DOCU: Rates how well the company itself is confirmed
+ * @param {CompanyInput} input - Scam reports, established result, official site, review site count, and job site profile
+ * @returns {CompanyStatus} - flagged, verified, partial, or unverified
+ */
+function getCompanyStatus(input: CompanyInput): CompanyStatus {
+    if (input.flagged) {
+        return "flagged";
+    }
+
+    if (input.established) {
+        return "verified";
+    }
+
+    if (input.hasOfficialSite || input.platforms > 0 || input.hasBoardProfile) {
+        return "partial";
+    }
+
+    return "unverified";
+}
+
+/*
+ * DOCU: Rates how well this specific listing is confirmed
+ * @param {boolean} hasWarnings - True when the post or domain checks show warning signs
+ * @param {boolean} onOfficialSite - True when the company site mentions the role
+ * @returns {ListingStatus} - warning, found, or not_confirmed
+ */
+function getListingStatus(
+    hasWarnings: boolean,
+    onOfficialSite: boolean
+): ListingStatus {
+    if (hasWarnings) {
+        return "warning";
+    }
+
+    return onOfficialSite ? "found" : "not_confirmed";
+}
+
+/*
+ * DOCU: Writes the job site rating as one finding, with a note when the review count is small or unknown
+ * @param {BoardProfile} profile - Rating and review count shown by the job site
+ * @returns {string} - Readable rating line
+ */
+function describeBoardRating(profile: BoardProfile): string {
+    const { rating, reviewCount } = profile;
+    const count =
+        reviewCount === null
+            ? ""
+            : ` (${reviewCount} ${reviewCount === 1 ? "review" : "reviews"})`;
+    let text = `Rated ${rating.toFixed(1)} out of 5 on the job site${count}.`;
+
+    if (reviewCount === null) {
+        text += " The number of reviews is not shown.";
+    } else if (reviewCount < MIN_RELIABLE_REVIEWS) {
+        text += " Too few reviews to rely on.";
+    }
+
+    return text;
 }
 
 /*
@@ -151,13 +233,24 @@ function determineLabel(input: LabelInput): VerdictLabel {
  * @returns {Assessment} - Verdict label and the findings that explain it
  */
 export function assessAudit(input: AssessInput): Assessment {
-    const { details, check, labels, careers, sources, labelsAvailable } =
-        input;
+    const {
+        details,
+        check,
+        labels,
+        careers,
+        siteCheck,
+        sources,
+        labelsAvailable,
+    } = input;
+    const siteIsOld =
+        siteCheck.ageDays !== null && siteCheck.ageDays >= OLD_DOMAIN_DAYS;
     const findings: Finding[] = [];
     const hasDomainWarnings = check.flags.length > 0;
     const hasPostWarnings = details.redFlags.length > 0;
     let accused = 0;
     let established = false;
+    let hasOfficialSite = false;
+    let platformCount = 0;
 
     function add(kind: FindingKind, text: string) {
         findings.push({ kind, text });
@@ -171,6 +264,13 @@ export function assessAudit(input: AssessInput): Assessment {
         add(
             "unverified",
             "The post shows no email or website, so the domain checks did not run"
+        );
+    }
+
+    if (details.isAgency) {
+        add(
+            "unverified",
+            "This looks like a staffing or recruitment agency. The company you would work for may not be named in the post, so ask who the client is."
         );
     }
 
@@ -190,6 +290,19 @@ export function assessAudit(input: AssessInput): Assessment {
         }
     }
 
+    const profile = details.boardProfile;
+
+    if (profile) {
+        add("reputation", describeBoardRating(profile));
+    }
+
+    if (siteIsOld && !hasDomainWarnings && !hasPostWarnings) {
+        add(
+            "verified",
+            `Company site ${siteCheck.domain} has been registered for ${Math.floor((siteCheck.ageDays ?? 0) / 365)} years`
+        );
+    }
+
     if (!details.company) {
         add("unverified", "No company name found in the post");
     } else if (sources.length === 0) {
@@ -202,11 +315,11 @@ export function assessAudit(input: AssessInput): Assessment {
         const warnings = count("impersonation_warning") + count("official_notice");
         const negative = count("reviews_negative");
         const positive = count("reviews_positive");
-        const officialSite = findOfficialSite(
-            sources,
-            companyTokens(details.company)
-        );
+        const officialSite = findOfficialSite(sources, details.company);
         const platforms = countProfilePlatforms(sources);
+
+        hasOfficialSite = officialSite !== "";
+        platformCount = platforms;
 
         if (accused > 0) {
             add(
@@ -224,7 +337,8 @@ export function assessAudit(input: AssessInput): Assessment {
 
         established =
             officialSite !== "" &&
-            platforms >= MIN_PROFILE_PLATFORMS &&
+            (platforms >= MIN_PROFILE_PLATFORMS ||
+                (platforms >= 1 && siteIsOld)) &&
             accused === 0 &&
             !hasDomainWarnings &&
             !hasPostWarnings;
@@ -236,9 +350,9 @@ export function assessAudit(input: AssessInput): Assessment {
             );
         }
 
-        if (negative >= 2 && negative > positive) {
+        if (!profile && negative >= 2 && negative > positive) {
             add("reputation", "Employee reviews are mostly negative");
-        } else if (positive >= 2 && positive > negative) {
+        } else if (!profile && positive >= 2 && positive > negative) {
             add("reputation", "Employee reviews are mostly positive");
         }
     }
@@ -268,5 +382,17 @@ export function assessAudit(input: AssessInput): Assessment {
         add("unverified", "The listing itself could not be verified from the post");
     }
 
-    return { label, findings };
+    const company = getCompanyStatus({
+        flagged: accused > 0 || check.lookalike,
+        established,
+        hasOfficialSite,
+        platforms: platformCount,
+        hasBoardProfile: details.boardProfile !== null,
+    });
+    const listing = getListingStatus(
+        hasDomainWarnings || hasPostWarnings,
+        careers.status === "found"
+    );
+
+    return { label, findings, company, listing };
 }

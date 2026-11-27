@@ -1,5 +1,6 @@
 import { AuditError } from "./auditError";
 import { isBlockedUrl, parseHttpUrl } from "./blockedPlatforms";
+import { readWithFirecrawl } from "./firecrawl";
 
 const READER_URL = "https://r.jina.ai/";
 const MAX_CHARS = 15000;
@@ -31,7 +32,39 @@ export function cleanJobUrl(url: URL): string {
 }
 
 /*
- * DOCU: Loads a job link through Jina Reader and returns the page as plain text
+ * DOCU: Checks if page text is an error or login wall instead of a job post
+ * @param {string} text - Page text
+ * @returns {boolean} - True when the text looks like a wall
+ */
+function looksLikeWall(text: string): boolean {
+    return (
+        TARGET_ERROR_PATTERN.test(text.slice(0, 500)) ||
+        (text.length < 3000 && WALL_PATTERN.test(text))
+    );
+}
+
+/*
+ * DOCU: Tries Firecrawl on a link that Jina could not read
+ * @param {URL} url - Parsed job link
+ * @returns {Promise<string>} - Page text from Firecrawl
+ * @throws {AuditError} - BLOCKED when Firecrawl is off, fails, or also hits a wall
+ */
+async function readBlockedPage(url: URL): Promise<string> {
+    const text = await readWithFirecrawl(cleanJobUrl(url));
+
+    if (text && !looksLikeWall(text)) {
+        return text;
+    }
+
+    throw new AuditError(
+        "BLOCKED",
+        "This platform blocks automated readers",
+        422
+    );
+}
+
+/*
+ * DOCU: Loads a job link through Jina Reader and returns the page as plain text. Blocked pages go to Firecrawl.
  * @param {string} value - Link pasted by the visitor
  * @returns {Promise<string>} - Page text, cut to 15000 characters
  * @throws {AuditError} - INVALID_URL, BLOCKED, or FETCH_FAILED
@@ -71,11 +104,7 @@ export async function readJobUrl(value: string): Promise<string> {
     }
 
     if ([401, 403, 451].includes(response.status)) {
-        throw new AuditError(
-            "BLOCKED",
-            "This platform blocks automated readers",
-            422
-        );
+        return readBlockedPage(url);
     }
 
     if (!response.ok) {
@@ -87,16 +116,8 @@ export async function readJobUrl(value: string): Promise<string> {
     }
 
     const text = (await response.text()).trim();
-    const looksLikeWall =
-        TARGET_ERROR_PATTERN.test(text.slice(0, 500)) ||
-        (text.length < 3000 && WALL_PATTERN.test(text));
-
-    if (text.length < MIN_CHARS || looksLikeWall) {
-        throw new AuditError(
-            "BLOCKED",
-            "This platform blocks automated readers",
-            422
-        );
+    if (text.length < MIN_CHARS || looksLikeWall(text)) {
+        return readBlockedPage(url);
     }
 
     return text.slice(0, MAX_CHARS);

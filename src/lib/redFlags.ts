@@ -43,7 +43,7 @@ const QUOTE_RULES: Record<RedFlagType, { must: RegExp[]; allowDenial: boolean }>
  * @param {string} value - Any text
  * @returns {string} - Normalized text
  */
-function normalize(value: string): string {
+export function normalize(value: string): string {
     return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 

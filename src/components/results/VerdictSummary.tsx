@@ -1,11 +1,45 @@
-import type { Finding, FindingKind, VerdictLabel } from "@/types/audit";
+import type {
+    CompanyStatus,
+    Finding,
+    FindingKind,
+    ListingStatus,
+    VerdictLabel,
+} from "@/types/audit";
 
 type VerdictSummaryProps = {
     label: VerdictLabel;
     findings: Finding[];
     summary: string;
     sourceCount: number;
+    company: CompanyStatus;
+    listing: ListingStatus;
 };
+
+/*
+ * DOCU: Turns phrases between ** marks in the summary into highlighted text
+ * @param {string} summary - Summary text with ** around the key phrases
+ * @returns {Array} - Plain text pieces and highlighted marks
+ */
+function highlightSummary(summary: string) {
+    const parts = summary.split("**");
+
+    return parts.map((part, index) => {
+        const isMarked = index % 2 === 1 && index < parts.length - 1;
+
+        if (!isMarked) {
+            return part;
+        }
+
+        return (
+            <mark
+                key={index}
+                className="rounded bg-yellow-100 px-1 font-medium text-[var(--text)]"
+            >
+                {part}
+            </mark>
+        );
+    });
+}
 
 const SHIELD_PATH = "M10 2.5l6 2.2v4.6c0 3.9-2.5 6.9-6 8.2-3.5-1.3-6-4.3-6-8.2V4.7l6-2.2z";
 
@@ -73,6 +107,58 @@ function FindingIcon({ kind }: { kind: FindingKind }) {
     );
 }
 
+const COMPANY_TEXT: Record<CompanyStatus, string> = {
+    verified: "Appears to be a real company",
+    partial: "Some signs the company exists",
+    unverified: "Could not confirm the company",
+    flagged: "Warning signs about the company",
+};
+
+const COMPANY_KIND: Record<CompanyStatus, FindingKind> = {
+    verified: "verified",
+    partial: "unverified",
+    unverified: "unverified",
+    flagged: "warning",
+};
+
+const LISTING_TEXT: Record<ListingStatus, string> = {
+    found: "Role mentioned on the company's own site",
+    not_confirmed: "This listing is not confirmed",
+    warning: "Warning signs in this post",
+};
+
+const LISTING_KIND: Record<ListingStatus, FindingKind> = {
+    found: "verified",
+    not_confirmed: "unverified",
+    warning: "warning",
+};
+
+/*
+ * DOCU: One status line with an icon, such as Company: Appears to be a real company
+ * @param {string} title - Name of the line
+ * @param {FindingKind} kind - Picks the icon and color
+ * @param {string} text - Status text
+ */
+function StatusLine({
+    title,
+    kind,
+    text,
+}: {
+    title: string;
+    kind: FindingKind;
+    text: string;
+}) {
+    return (
+        <li className="flex gap-2 items-start">
+            <FindingIcon kind={kind} />
+            <span className="min-w-0 break-words">
+                <span className="text-[var(--text-tertiary)]">{title}: </span>
+                <span className="font-medium text-[var(--text)]">{text}</span>
+            </span>
+        </li>
+    );
+}
+
 const GROUPS: { kind: FindingKind; title: string }[] = [
     { kind: "verified", title: "Verified" },
     { kind: "warning", title: "Warning signs" },
@@ -133,12 +219,16 @@ function LabelIcon({ label }: { label: VerdictLabel }) {
  * @param {Finding[]} findings - Findings with their kind, shown in groups
  * @param {string} summary - Short text about the verdict and what the web sources show
  * @param {number} sourceCount - Number of web sources found for the company
+ * @param {CompanyStatus} company - How well the company is confirmed
+ * @param {ListingStatus} listing - How well this listing is confirmed
  */
 export default function VerdictSummary({
     label,
     findings,
     summary,
     sourceCount,
+    company,
+    listing,
 }: VerdictSummaryProps) {
     const groupBlocks = GROUPS.map((group) => {
         const items = findings.filter((finding) => finding.kind === group.kind);
@@ -180,6 +270,18 @@ export default function VerdictSummary({
                         Based on {sourceCount}{" "}
                         {sourceCount === 1 ? "source" : "sources"}
                     </p>
+                    <ul className="mt-4 space-y-2 text-[13px] leading-[1.5]">
+                        <StatusLine
+                            title="Company"
+                            kind={COMPANY_KIND[company]}
+                            text={COMPANY_TEXT[company]}
+                        />
+                        <StatusLine
+                            title="This listing"
+                            kind={LISTING_KIND[listing]}
+                            text={LISTING_TEXT[listing]}
+                        />
+                    </ul>
                 </div>
                 <div className="flex-1 min-w-[240px]">
                     <h2 className="text-[13px] font-medium text-[var(--text)] mb-3">
@@ -190,7 +292,7 @@ export default function VerdictSummary({
             </div>
             {summary && (
                 <p className="mt-8 max-w-[560px] text-[14px] leading-[1.6] text-[var(--text-secondary)]">
-                    {summary}
+                    {highlightSummary(summary)}
                 </p>
             )}
         </div>

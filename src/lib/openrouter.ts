@@ -3,18 +3,19 @@ import { AuditError } from "./auditError";
 const API_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MODELS_URL = "https://openrouter.ai/api/v1/models";
 const PREFERRED_TEXT_MODELS = [
+    "google/gemma-4-26b-a4b-it:free",
+    "nvidia/nemotron-3.5-lightning:free",
     "google/gemma-4-31b-it:free",
-    "qwen/qwen3-next-80b-a3b-instruct:free",
-    "openai/gpt-oss-120b:free",
-    "nvidia/nemotron-3-super-120b-a12b:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
 ];
 const PREFERRED_VISION_MODELS = [
     "nvidia/nemotron-3.5-super-vl:free",
     "google/gemma-4-31b-it:free",
 ];
 const ROUTER_MODEL = "openrouter/free";
-const NOT_FOR_CHAT = /safety|guard|embed|moderation|classif/i;
-const MAX_NAMED_MODELS = 3;
+const NOT_FOR_CHAT =
+    /safety|guard|embed|moderation|classif|1\.7b|reasoning|ernie/i;
+const MAX_NAMED_MODELS = 5;
 const MODELS_CACHE_MS = 30 * 60 * 1000;
 const MODEL_TIMEOUT_MS = 20000;
 const TOTAL_BUDGET_MS = 25000;
@@ -227,13 +228,15 @@ async function tryModel(
  * @param {ChatMessage[]} messages - System and user messages
  * @param {(reply: string) => boolean} isUsable - Returns false to reject a reply and try the next model
  * @param {number} budgetMs - Total time allowed across all models in milliseconds
+ * @param {number} attemptMs - Longest wait for one model in milliseconds
  * @returns {Promise<string>} - Text of the model reply
  * @throws {AuditError} - AI_FAILED when the key is missing or rejected, or no model gave a usable reply
  */
 export async function askModel(
     messages: ChatMessage[],
     isUsable: (reply: string) => boolean = () => true,
-    budgetMs: number = TOTAL_BUDGET_MS
+    budgetMs: number = TOTAL_BUDGET_MS,
+    attemptMs: number = MODEL_TIMEOUT_MS
 ): Promise<string> {
     const apiKey = process.env.OPENROUTER_API_KEY;
 
@@ -265,7 +268,7 @@ export async function askModel(
             model,
             messages,
             apiKey,
-            Math.min(MODEL_TIMEOUT_MS, remaining)
+            Math.min(attemptMs, remaining)
         );
 
         if (reply && isUsable(reply)) {

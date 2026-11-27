@@ -1,4 +1,4 @@
-import { companyTokens } from "./domainCheck";
+import { brandName, companyTokens } from "./domainCheck";
 import { searchWeb, type SearchResult } from "./tavily";
 import type { JobDetails, Source } from "@/types/audit";
 
@@ -54,7 +54,7 @@ function toSnippet(content: string): string {
 }
 
 /*
- * DOCU: Searches the web for scam warnings and employee reviews about the company in a job post
+ * DOCU: Searches the web for scam warnings, employee reviews, and the official site of the company
  * @param {JobDetails} details - Company, role, email, and website from the post
  * @returns {Promise<Source[]>} - Up to 8 sources that mention the company, best match first, empty when none are found
  */
@@ -66,15 +66,18 @@ export async function findEvidence(details: JobDetails): Promise<Source[]> {
         return [];
     }
 
-    const [scamResults, reviewResults] = await Promise.all([
-        searchWeb(`${company} scam fake job recruitment warning`),
-        searchWeb(`${company} employee reviews work culture`, {
+    const name = brandName(company);
+    const [scamResults, reviewResults, officialResults] = await Promise.all([
+        searchWeb(`${name} scam fake job recruitment warning`),
+        searchWeb(`${name} employee reviews work culture`, {
             includeDomains: REVIEW_DOMAINS,
         }),
+        searchWeb(`${name} official website`, { maxResults: 3 }),
     ]);
-    const ranked = [...scamResults, ...reviewResults].sort(
-        (a, b) => b.score - a.score
-    );
+    const ranked = [
+        ...officialResults,
+        ...[...scamResults, ...reviewResults].sort((a, b) => b.score - a.score),
+    ];
     const seen = new Set<string>();
     const sources: Source[] = [];
 

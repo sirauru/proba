@@ -3,7 +3,7 @@ import { getRedis } from "./redis";
 
 const VISITOR_LIMIT = 5;
 const VISITOR_WINDOW = "10 m";
-const DAILY_LIMIT = 10;
+const DAILY_LIMIT = 8;
 const DAILY_WINDOW = "1 d";
 
 export type LimitResult = {

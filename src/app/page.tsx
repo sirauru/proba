@@ -6,6 +6,7 @@ import Footer from "@/components/layout/Footer";
 import HeroIntro from "@/components/hero/HeroIntro";
 import AuditForm from "@/components/audit/AuditForm";
 import VerdictSummary from "@/components/results/VerdictSummary";
+import JobFactsCard from "@/components/results/JobFactsCard";
 import DomainMismatchTable from "@/components/results/DomainMismatchTable";
 import SourceCitations from "@/components/results/SourceCitations";
 import PipelineSteps from "@/components/results/PipelineSteps";
@@ -175,7 +176,10 @@ export default function HomePage() {
                                     findings={result.verdict.findings}
                                     summary={result.verdict.summary}
                                     sourceCount={result.sources.length}
+                                    company={result.verdict.company}
+                                    listing={result.verdict.listing}
                                 />
+                                <JobFactsCard facts={result.details.facts} />
                                 <DomainMismatchTable
                                     details={result.details}
                                     check={result.domainCheck}

@@ -1,5 +1,5 @@
 import { lookupRegistrationDate } from "./rdap";
-import type { DomainCheck, JobDetails } from "@/types/audit";
+import type { DomainCheck, JobDetails, OfficialSiteCheck } from "@/types/audit";
 
 const FREE_EMAIL_DOMAINS = new Set([
     "gmail.com",
@@ -24,8 +24,87 @@ const FREE_EMAIL_DOMAINS = new Set([
 ]);
 const SECOND_LEVELS = new Set(["com", "co", "org", "net", "gov", "edu", "ac"]);
 const COMPANY_FILLER =
-    /\b(inc|incorporated|corp|corporation|co|company|llc|ltd|limited|plc|philippines|ph|group|holdings)\b/g;
+    /\b(inc|incorporated|corp|corporation|co|company|llc|ltd|limited|plc|philippines|ph|group|holdings|private|pvt|opc)\b/g;
+const LEGAL_WORDS = new Set([
+    "inc",
+    "incorporated",
+    "corp",
+    "corporation",
+    "co",
+    "company",
+    "llc",
+    "ltd",
+    "limited",
+    "plc",
+    "philippines",
+    "ph",
+    "group",
+    "holdings",
+    "private",
+    "pvt",
+    "opc",
+]);
 const HIRING_WORDS = /career|jobs?|hiring|recruit|apply|talent|vacanc|^hr|hr$/;
+const JOB_BOARD_NAMES = new Set([
+    "jobstreet",
+    "jobsdb",
+    "indeed",
+    "linkedin",
+    "glassdoor",
+    "kalibrr",
+    "onlinejobs",
+    "bossjob",
+    "seek",
+    "jora",
+    "monster",
+    "ziprecruiter",
+    "careerbuilder",
+    "careerjet",
+    "simplyhired",
+    "jooble",
+    "talent",
+    "adzuna",
+    "learn4good",
+    "flexjobs",
+    "remoteok",
+    "weworkremotely",
+    "wellfound",
+    "upwork",
+    "fiverr",
+    "freelancer",
+    "facebook",
+    "fb",
+    "instagram",
+    "twitter",
+    "x",
+    "tiktok",
+    "youtube",
+    "reddit",
+    "telegram",
+    "whatsapp",
+    "viber",
+    "wechat",
+    "messenger",
+    "greenhouse",
+    "lever",
+    "workable",
+    "ashbyhq",
+    "smartrecruiters",
+    "myworkdayjobs",
+    "bamboohr",
+    "recruitee",
+    "jobvite",
+    "icims",
+    "taleo",
+    "teamtailor",
+    "breezy",
+    "applytojob",
+    "jotform",
+    "typeform",
+    "bit",
+    "tinyurl",
+    "linktr",
+]);
 const NEW_DOMAIN_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -56,6 +135,15 @@ export function domainName(domain: string): string {
 }
 
 /*
+ * DOCU: Checks if a host belongs to a job board or social platform, not an employer
+ * @param {string} host - Host name in lowercase
+ * @returns {boolean} - True for a platform such as JobStreet or LinkedIn
+ */
+export function isJobBoard(host: string): boolean {
+    return JOB_BOARD_NAMES.has(domainName(rootDomain(host)));
+}
+
+/*
  * DOCU: Splits a company name into lowercase words, dropping filler such as Inc and Corp
  * @param {string} company - Company name as written in the post
  * @returns {string[]} - Words of three characters or more
@@ -66,6 +154,40 @@ export function companyTokens(company: string): string[] {
         .replace(COMPANY_FILLER, " ")
         .split(/[^a-z0-9]+/)
         .filter((token) => token.length >= 3);
+}
+
+/*
+ * DOCU: Removes legal words from a company name, such as E-team Workforce Private Corporation to E-team Workforce
+ * @param {string} company - Company name as written in the post
+ * @returns {string} - Name without legal words, the original name when nothing is left
+ */
+export function brandName(company: string): string {
+    const words = company
+        .trim()
+        .split(/\s+/)
+        .filter(
+            (word) =>
+                !LEGAL_WORDS.has(word.toLowerCase().replace(/[^a-z0-9]/g, ""))
+        );
+
+    return words.join(" ") || company.trim();
+}
+
+/*
+ * DOCU: Builds the brand names a company website could use, such as e-team workforce to eteam and eteamworkforce
+ * @param {string} company - Company name as written in the post
+ * @returns {string[]} - Lowercase keys of three characters or more, without spaces or hyphens
+ */
+export function companyKeys(company: string): string[] {
+    const words = company
+        .toLowerCase()
+        .split(/\s+/)
+        .map((word) => word.replace(/[^a-z0-9-]/g, ""))
+        .filter((word) => word !== "" && !LEGAL_WORDS.has(word))
+        .map((word) => word.replace(/-/g, ""));
+    const keys = [...companyTokens(company), words[0] ?? "", words.join("")];
+
+    return [...new Set(keys)].filter((key) => key.length >= 3);
 }
 
 /*
@@ -89,6 +211,34 @@ function formatAge(date: Date, ageDays: number): string {
     }
 
     return `${age} (${isoDate})`;
+}
+
+/*
+ * DOCU: Looks up how old the company site found in the web sources is
+ * @param {string} domain - Registrable domain of the company site, empty to skip
+ * @returns {Promise<OfficialSiteCheck>} - Domain with its age, empty values when skipped or the date is not available
+ */
+export async function checkOfficialSite(
+    domain: string
+): Promise<OfficialSiteCheck> {
+    const empty = { domain: "", registered: "", ageDays: null };
+
+    if (!domain) {
+        return empty;
+    }
+
+    const registeredAt = await lookupRegistrationDate(domain);
+
+    if (!registeredAt) {
+        return { ...empty, domain };
+    }
+
+    const ageDays = Math.max(
+        0,
+        Math.floor((Date.now() - registeredAt.getTime()) / DAY_MS)
+    );
+
+    return { domain, registered: formatAge(registeredAt, ageDays), ageDays };
 }
 
 /*
