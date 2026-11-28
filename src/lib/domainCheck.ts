@@ -105,6 +105,23 @@ const JOB_BOARD_NAMES = new Set([
     "tinyurl",
     "linktr",
 ]);
+const JOB_BOARD_LABELS: Record<string, string> = {
+    "jobstreet.com": "JobStreet",
+    "jobstreet.com.ph": "JobStreet",
+    "jobsdb.com": "JobsDB",
+    "indeed.com": "Indeed",
+    "linkedin.com": "LinkedIn",
+    "glassdoor.com": "Glassdoor",
+    "kalibrr.com": "Kalibrr",
+    "onlinejobs.ph": "OnlineJobs.ph",
+    "bossjob.ph": "Bossjob",
+    "seek.com.au": "SEEK",
+    "jora.com": "Jora",
+    "monster.com": "Monster",
+    "ziprecruiter.com": "ZipRecruiter",
+    "careerbuilder.com": "CareerBuilder",
+    "wellfound.com": "Wellfound",
+};
 const NEW_DOMAIN_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -135,6 +152,15 @@ export function domainName(domain: string): string {
 }
 
 /*
+ * DOCU: Gets the display name of a job board from a host, such as ph.jobstreet.com to JobStreet
+ * @param {string} host - Host name of the job link
+ * @returns {string} - Board name, empty when the host is not a known job board
+ */
+export function jobBoardName(host: string): string {
+    return JOB_BOARD_LABELS[rootDomain(host.toLowerCase())] ?? "";
+}
+
+/*
  * DOCU: Checks if a host belongs to a job board or social platform, not an employer
  * @param {string} host - Host name in lowercase
  * @returns {boolean} - True for a platform such as JobStreet or LinkedIn
@@ -154,6 +180,17 @@ export function companyTokens(company: string): string[] {
         .replace(COMPANY_FILLER, " ")
         .split(/[^a-z0-9]+/)
         .filter((token) => token.length >= 3);
+}
+
+/*
+ * DOCU: Gets the company profile link key, such as empireeast.
+ * @param {string} company - Company name as written in the post
+ * @returns {string} - Brand key, empty when the name has no usable word
+ */
+export function brandKey(company: string): string {
+    const keys = companyKeys(company);
+
+    return keys.length >= 2 ? keys[1] : (keys[0] ?? "");
 }
 
 /*
@@ -185,7 +222,7 @@ export function companyKeys(company: string): string[] {
         .map((word) => word.replace(/[^a-z0-9-]/g, ""))
         .filter((word) => word !== "" && !LEGAL_WORDS.has(word))
         .map((word) => word.replace(/-/g, ""));
-    const keys = [...companyTokens(company), words[0] ?? "", words.join("")];
+    const keys = [words[0] ?? "", words.slice(0, 2).join(""), words.join("")];
 
     return [...new Set(keys)].filter((key) => key.length >= 3);
 }

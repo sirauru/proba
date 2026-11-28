@@ -8,7 +8,7 @@ const steps = [
     },
     {
         title: "Multiple checks. One investigation.",
-        text: "Domain age, email mismatch, Reddit, Glassdoor, WHOIS, SEC filings.",
+        text: "Domain age, email match, scam reports, employee reviews, and the company's own site.",
     },
     {
         title: "Get a clear verdict",
@@ -50,8 +50,8 @@ export default function HeroIntro({ audits = [] }: { audits?: AuditRecord[] }) {
             </h1>
             <p className="mt-4 text-[16px] leading-[1.5] text-[var(--text-secondary)] max-w-[420px]">
                 Paste a job link, description, or screenshot. VeripsAI
-                cross-checks live web discussions, employee reviews, and domain
-                records to flag scams, ghost jobs, and toxic workplaces.
+                cross-checks scam reports, employee reviews, and domain
+                records, then shows what is verified and what is not.
             </p>
             <div className="mt-6 hidden lg:block">
                 <ol className="border-t border-[var(--border)] pt-6 space-y-5 max-w-[420px]">

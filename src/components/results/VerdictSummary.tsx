@@ -13,6 +13,8 @@ type VerdictSummaryProps = {
     sourceCount: number;
     company: CompanyStatus;
     listing: ListingStatus;
+    analyzed: boolean;
+    listedOn: string;
 };
 
 /*
@@ -123,12 +125,14 @@ const COMPANY_KIND: Record<CompanyStatus, FindingKind> = {
 
 const LISTING_TEXT: Record<ListingStatus, string> = {
     found: "Role mentioned on the company's own site",
+    listed: "Listed on a job site",
     not_confirmed: "This listing is not confirmed",
     warning: "Warning signs in this post",
 };
 
 const LISTING_KIND: Record<ListingStatus, FindingKind> = {
     found: "verified",
+    listed: "verified",
     not_confirmed: "unverified",
     warning: "warning",
 };
@@ -221,6 +225,7 @@ function LabelIcon({ label }: { label: VerdictLabel }) {
  * @param {number} sourceCount - Number of web sources found for the company
  * @param {CompanyStatus} company - How well the company is confirmed
  * @param {ListingStatus} listing - How well this listing is confirmed
+ * @param {boolean} analyzed - False when the AI could not read the web sources
  */
 export default function VerdictSummary({
     label,
@@ -229,6 +234,8 @@ export default function VerdictSummary({
     sourceCount,
     company,
     listing,
+    analyzed,
+    listedOn,
 }: VerdictSummaryProps) {
     const groupBlocks = GROUPS.map((group) => {
         const items = findings.filter((finding) => finding.kind === group.kind);
@@ -278,10 +285,29 @@ export default function VerdictSummary({
                         />
                         <StatusLine
                             title="This listing"
-                            kind={LISTING_KIND[listing]}
-                            text={LISTING_TEXT[listing]}
+                            kind={
+                                listing === "listed" && company !== "verified"
+                                    ? "unverified"
+                                    : LISTING_KIND[listing]
+                            }
+                            text={
+                                listing === "listed" && listedOn
+                                    ? `Listed on ${listedOn}`
+                                    : LISTING_TEXT[listing]
+                            }
                         />
                     </ul>
+                    {!analyzed && (
+                        <p
+                            role="status"
+                            className="mt-4 max-w-[360px] rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] p-3 text-[12px] leading-[1.5] text-[var(--text-secondary)]"
+                        >
+                            Analysis incomplete. The step that reads the web
+                            sources was unavailable, so the scam reports and
+                            reviews that were found were not read. Run the
+                            audit again in a few minutes.
+                        </p>
+                    )}
                 </div>
                 <div className="flex-1 min-w-[240px]">
                     <h2 className="text-[13px] font-medium text-[var(--text)] mb-3">

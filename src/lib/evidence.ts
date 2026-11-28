@@ -1,4 +1,5 @@
-import { brandName, companyTokens } from "./domainCheck";
+import { searchRole } from "./careers";
+import { brandName, companyTokens, jobBoardName } from "./domainCheck";
 import { searchWeb, type SearchResult } from "./tavily";
 import type { JobDetails, Source } from "@/types/audit";
 
@@ -40,6 +41,49 @@ function mentionsCompany(result: SearchResult, tokens: string[]): boolean {
     return found >= needed;
 }
 
+const JOB_LIST_PAGE =
+    /(\/q-[^/]*jobs|\/jobs?\/|\/jobs?$|-jobs(\.html|\/|$)|\/viewjob|\/job\/)/i;
+
+/*
+ * DOCU: Detects job-listing pages on known job boards.
+ * @param {string} url - Search result link
+ * @returns {boolean} - True for a listing page on a known job board
+ */
+function isJobListing(url: string): boolean {
+    try {
+        const parsed = new URL(url);
+
+        return (
+            jobBoardName(parsed.hostname) !== "" &&
+            JOB_LIST_PAGE.test(parsed.pathname)
+        );
+    } catch {
+        return false;
+    }
+}
+
+const NOISE_HOSTS = ["tavily.com"];
+
+/*
+ * DOCU: Excludes personal LinkedIn profiles and search-service pages.
+ * @param {string} url - Search result link
+ * @returns {boolean} - True for a source to drop
+ */
+function isNoiseSource(url: string): boolean {
+    try {
+        const parsed = new URL(url);
+        const host = parsed.hostname.replace(/^www\./, "");
+
+        if (NOISE_HOSTS.some((noise) => host === noise || host.endsWith(`.${noise}`))) {
+            return true;
+        }
+
+        return host.endsWith("linkedin.com") && /^\/(in|pub)\//i.test(parsed.pathname);
+    } catch {
+        return false;
+    }
+}
+
 /*
  * DOCU: Shortens result text to one clean line
  * @param {string} content - Text from a search result
@@ -54,7 +98,7 @@ function toSnippet(content: string): string {
 }
 
 /*
- * DOCU: Searches the web for scam warnings, employee reviews, and the official site of the company
+ * DOCU: Finds scam warnings, employee reviews, and company careers pages.
  * @param {JobDetails} details - Company, role, email, and website from the post
  * @returns {Promise<Source[]>} - Up to 8 sources that mention the company, best match first, empty when none are found
  */
@@ -67,15 +111,18 @@ export async function findEvidence(details: JobDetails): Promise<Source[]> {
     }
 
     const name = brandName(company);
-    const [scamResults, reviewResults, officialResults] = await Promise.all([
+    const role = searchRole(details.role);
+    const [scamResults, reviewResults, careerResults] = await Promise.all([
         searchWeb(`${name} scam fake job recruitment warning`),
         searchWeb(`${name} employee reviews work culture`, {
             includeDomains: REVIEW_DOMAINS,
         }),
-        searchWeb(`${name} official website`, { maxResults: 3 }),
+        searchWeb(`${name} ${role} careers`.replace(/\s+/g, " ").trim(), {
+            maxResults: 3,
+        }),
     ]);
     const ranked = [
-        ...officialResults,
+        ...careerResults,
         ...[...scamResults, ...reviewResults].sort((a, b) => b.score - a.score),
     ];
     const seen = new Set<string>();
@@ -85,6 +132,8 @@ export async function findEvidence(details: JobDetails): Promise<Source[]> {
         if (
             seen.has(result.url) ||
             BLOCK_PAGE_TITLE.test(result.title) ||
+            isJobListing(result.url) ||
+            isNoiseSource(result.url) ||
             !mentionsCompany(result, tokens)
         ) {
             continue;

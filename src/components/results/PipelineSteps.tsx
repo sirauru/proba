@@ -1,7 +1,7 @@
 const steps = [
     { label: "Extracted", sub: "Company, role, domain" },
-    { label: "Domain Check", sub: "WHOIS, age, SSL" },
-    { label: "Web Discussions", sub: "Reddit, Indeed" },
+    { label: "Domain Check", sub: "Registration age, email match" },
+    { label: "Web Search", sub: "Scam reports, reviews" },
     { label: "Review Synthesis", sub: "Verdict" },
 ];
 

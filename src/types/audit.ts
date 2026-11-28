@@ -6,11 +6,14 @@ export type AuditStatus =
     | "synthesizing"
     | "done";
 
+export type SourceKind = "official" | "profile" | "other";
+
 export type Source = {
     title: string;
     url: string;
     source: string;
     snippet: string;
+    kind?: SourceKind;
 };
 
 export type AuditRecord = {
@@ -28,6 +31,7 @@ export type AuditMode = "url" | "text" | "screenshot";
 export type AuditRequest = {
     mode: AuditMode;
     input: string;
+    links?: string[];
 };
 
 export type AuditErrorCode =
@@ -38,7 +42,8 @@ export type AuditErrorCode =
     | "NO_JOB_FOUND"
     | "AI_FAILED"
     | "RATE_LIMITED"
-    | "CANCELLED";
+    | "CANCELLED"
+    | "NOT_A_POST";
 
 export type RedFlagType =
     | "upfront_payment"
@@ -75,6 +80,8 @@ export type JobDetails = {
     boardProfile: BoardProfile | null;
     facts: JobFacts;
     isAgency: boolean;
+    listedOn: string;
+    linksBoard: string;
 };
 
 export type DomainCheck = {
@@ -131,7 +138,7 @@ export type CareersCheck = {
 
 export type CompanyStatus = "verified" | "partial" | "unverified" | "flagged";
 
-export type ListingStatus = "found" | "not_confirmed" | "warning";
+export type ListingStatus = "found" | "listed" | "not_confirmed" | "warning";
 
 export type Verdict = {
     label: VerdictLabel;

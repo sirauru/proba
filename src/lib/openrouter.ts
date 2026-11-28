@@ -4,20 +4,25 @@ const API_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MODELS_URL = "https://openrouter.ai/api/v1/models";
 const PREFERRED_TEXT_MODELS = [
     "google/gemma-4-26b-a4b-it:free",
-    "nvidia/nemotron-3.5-lightning:free",
     "google/gemma-4-31b-it:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
 ];
 const PREFERRED_VISION_MODELS = [
     "nvidia/nemotron-3.5-super-vl:free",
     "google/gemma-4-31b-it:free",
 ];
 const ROUTER_MODEL = "openrouter/free";
+const GOOGLE_URL =
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const GOOGLE_MODELS_URL =
+    "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000";
+const GOOGLE_TEXT_MODEL = /^gemini-[3-9](\.\d+)?-flash(-lite)?$/;
+const GOOGLE_EXTRA_MS = 4000;
+const WAVE_SIZE = 3;
 const NOT_FOR_CHAT =
-    /safety|guard|embed|moderation|classif|1\.7b|reasoning|ernie/i;
+    /safety|guard|embed|moderation|classif|1\.7b|reasoning|ernie|ultra|lightning/i;
 const MAX_NAMED_MODELS = 5;
 const MODELS_CACHE_MS = 30 * 60 * 1000;
-const MODEL_TIMEOUT_MS = 20000;
+const MODEL_TIMEOUT_MS = 8000;
 const TOTAL_BUDGET_MS = 25000;
 const MIN_ATTEMPT_MS = 3000;
 
@@ -43,12 +48,24 @@ type FreeModel = {
     acceptsImages: boolean;
 };
 
+type TryResult = {
+    reply: string | null;
+    retry: boolean;
+};
+
+type Target = {
+    model: string;
+    url: string;
+    apiKey: string;
+};
+
 const COOLDOWN_RATE_LIMITED_MS = 2 * 60 * 1000;
 const COOLDOWN_EMPTY_MS = 10 * 60 * 1000;
 const COOLDOWN_MISSING_MS = 30 * 60 * 1000;
 
 let modelCache: { models: FreeModel[]; loadedAt: number } | null = null;
 const cooldowns = new Map<string, number>();
+let googleCache: { ids: string[]; loadedAt: number } | null = null;
 
 /*
  * DOCU: Keeps a model out of the list for a while after it failed
@@ -150,41 +167,52 @@ async function pickModels(needsImages: boolean): Promise<string[]> {
  * @param {ChatMessage[]} messages - System and user messages
  * @param {string} apiKey - OpenRouter API key
  * @param {number} timeoutMs - Longest wait for this model in milliseconds
- * @returns {Promise<string | null>} - Reply text, or null when the model failed or answered empty
+ * @returns {Promise<TryResult>} - Reply text, and whether a later retry may work
  * @throws {AuditError} - AI_FAILED when the key is rejected
  */
 async function tryModel(
     model: string,
     messages: ChatMessage[],
     apiKey: string,
-    timeoutMs: number
-): Promise<string | null> {
+    timeoutMs: number,
+    url: string = API_URL
+): Promise<TryResult> {
     let response: Response;
 
     try {
-        response = await fetch(API_URL, {
+        const isGoogle = url === GOOGLE_URL;
+
+        response = await fetch(url, {
             method: "POST",
             headers: {
                 Authorization: `Bearer ${apiKey}`,
                 "Content-Type": "application/json",
-                "HTTP-Referer": process.env.SITE_URL ?? "http://localhost:3000",
-                "X-Title": "VeripsAI",
+                ...(isGoogle
+                    ? {}
+                    : {
+                          "HTTP-Referer":
+                              process.env.SITE_URL ?? "http://localhost:3000",
+                          "X-Title": "VeripsAI",
+                      }),
             },
             body: JSON.stringify({
                 model,
                 messages,
                 temperature: 0,
                 max_tokens: 2500,
+                ...(isGoogle ? { reasoning_effort: "low" } : {}),
             }),
             signal: AbortSignal.timeout(timeoutMs),
         });
-    } catch {
+    } catch (error) {
+        const timedOut = error instanceof Error && error.name === "TimeoutError";
+
         console.warn(`OpenRouter ${model}: request failed or timed out`);
         coolDown(model, COOLDOWN_RATE_LIMITED_MS);
-        return null;
+        return { reply: null, retry: !timedOut };
     }
 
-    if (response.status === 401) {
+    if (response.status === 401 && url === API_URL) {
         console.error("OpenRouter rejected the API key");
         throw new AuditError(
             "AI_FAILED",
@@ -203,7 +231,10 @@ async function tryModel(
                 ? COOLDOWN_MISSING_MS
                 : COOLDOWN_RATE_LIMITED_MS
         );
-        return null;
+        return {
+            reply: null,
+            retry: response.status === 429 || response.status >= 500,
+        };
     }
 
     const data = await response.json().catch(() => null);
@@ -211,23 +242,152 @@ async function tryModel(
     const content = choice?.message?.content;
 
     if (typeof content === "string" && content.trim()) {
-        return content;
+        return { reply: content, retry: false };
     }
 
     console.warn(
         `OpenRouter ${model}: empty reply, finish reason ${choice?.finish_reason}`
     );
     coolDown(model, COOLDOWN_EMPTY_MS);
-    return null;
+    return { reply: null, retry: false };
 }
 
 /*
- * DOCU: Sends a chat to OpenRouter and returns the first usable reply.
- * Models are tried in order until one answers and passes the usability check.
- * A chat that holds an image is only sent to models that accept images.
+ * DOCU: Gets the version number from a Gemini model ID, such as gemini-3.5-flash to 3.5
+ * @param {string} id - Gemini model ID
+ * @returns {number} - Version number
+ */
+function googleVersion(id: string): number {
+    return parseFloat(id.replace("gemini-", ""));
+}
+
+/*
+ * DOCU: Lists usable Gemini text models, prioritizing lite and newer models. Cached for 30 minutes.
+ * @param {string} apiKey - Gemini API key
+ * @returns {Promise<string[]>} - Model IDs, empty when the list cannot be loaded
+ */
+async function loadGoogleModels(apiKey: string): Promise<string[]> {
+    if (googleCache && Date.now() - googleCache.loadedAt < MODELS_CACHE_MS) {
+        return googleCache.ids;
+    }
+
+    try {
+        const response = await fetch(
+            `${GOOGLE_MODELS_URL}&key=${encodeURIComponent(apiKey)}`,
+            { signal: AbortSignal.timeout(6000) }
+        );
+
+        if (!response.ok) {
+            return [];
+        }
+
+        const data = await response.json();
+        const entries: { name?: unknown }[] = Array.isArray(data?.models)
+            ? data.models
+            : [];
+        const ids = entries
+            .map((entry) =>
+                typeof entry.name === "string"
+                    ? entry.name.replace(/^models\//, "")
+                    : ""
+            )
+            .filter((id) => GOOGLE_TEXT_MODEL.test(id))
+            .sort(
+                (a, b) =>
+                    Number(b.endsWith("-lite")) - Number(a.endsWith("-lite")) ||
+                    googleVersion(b) - googleVersion(a)
+            );
+
+        googleCache = { ids, loadedAt: Date.now() };
+
+        return ids;
+    } catch {
+        return [];
+    }
+}
+
+/*
+ * DOCU: Builds chat targets, prioritizing Gemini over OpenRouter and configured Gemini models over discovered ones.
+ * @param {string[]} ids - OpenRouter model IDs in the order they are tried
+ * @param {string} apiKey - OpenRouter API key
+ * @returns {Promise<Target[]>} - Model, address, and key for each attempt
+ */
+async function buildTargets(ids: string[], apiKey: string): Promise<Target[]> {
+    const googleKey = process.env.GEMINI_API_KEY;
+    const named = (process.env.GEMINI_MODELS ?? "")
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean);
+    const found = googleKey ? await loadGoogleModels(googleKey) : [];
+    const ordered = [...new Set([...named, ...found])];
+    const rested = ordered.filter((model) => !isCoolingDown(model));
+    const resting = ordered.filter((model) => isCoolingDown(model));
+    const google: Target[] = googleKey
+        ? [...rested, ...resting].map((model) => ({
+              model,
+              url: GOOGLE_URL,
+              apiKey: googleKey,
+          }))
+        : [];
+    const router = ids.map((model) => ({ model, url: API_URL, apiKey }));
+
+    return [...google, ...router];
+}
+
+/*
+ * DOCU: Asks a small group of models at the same time and returns the first usable reply
+ * @param {Target[]} wave - Models to ask together
  * @param {ChatMessage[]} messages - System and user messages
- * @param {(reply: string) => boolean} isUsable - Returns false to reject a reply and try the next model
- * @param {number} budgetMs - Total time allowed across all models in milliseconds
+ * @param {(reply: string) => boolean} isUsable - Returns false to reject a reply
+ * @param {number} remainingMs - Time left in the whole budget
+ * @param {number} attemptMs - Longest wait for one model
+ * @returns {Promise<string | null>} - First usable reply, null when every model in the group failed
+ * @throws {AuditError} - AI_FAILED when OpenRouter rejects the key
+ */
+function raceTargets(
+    wave: Target[],
+    messages: ChatMessage[],
+    isUsable: (reply: string) => boolean,
+    remainingMs: number,
+    attemptMs: number
+): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+        let left = wave.length;
+
+        for (const target of wave) {
+            const limit = Math.min(
+                attemptMs + (target.url === GOOGLE_URL ? GOOGLE_EXTRA_MS : 0),
+                remainingMs
+            );
+
+            tryModel(target.model, messages, target.apiKey, limit, target.url)
+                .then((result) => {
+                    if (result.reply && isUsable(result.reply)) {
+                        console.log(`AI reply from ${target.model}`);
+                        resolve(result.reply);
+                    } else if (result.reply) {
+                        console.warn(
+                            `OpenRouter ${target.model}: reply was not usable`
+                        );
+                    }
+                })
+                .catch(reject)
+                .finally(() => {
+                    left -= 1;
+
+                    if (left === 0) {
+                        resolve(null);
+                    }
+                });
+        }
+    });
+}
+
+/*
+ * DOCU: Sends chats in groups of three, using Gemini then OpenRouter free models, and returns the first usable reply.
+ * @param {ChatMessage[]} messages - System and user messages
+ * @param {(reply: string) => boolean} isUsable - Returns false to reject a reply and move on
+ * @param {number} budgetMs - Total time allowed across all groups in milliseconds
  * @param {number} attemptMs - Longest wait for one model in milliseconds
  * @returns {Promise<string>} - Text of the model reply
  * @throws {AuditError} - AI_FAILED when the key is missing or rejected, or no model gave a usable reply
@@ -254,29 +414,26 @@ export async function askModel(
             Array.isArray(message.content) &&
             message.content.some((part) => part.type === "image_url")
     );
-    const models = await pickModels(needsImages);
+    const targets = await buildTargets(await pickModels(needsImages), apiKey);
     const startedAt = Date.now();
 
-    for (const model of models) {
+    for (let start = 0; start < targets.length; start += WAVE_SIZE) {
         const remaining = budgetMs - (Date.now() - startedAt);
 
         if (remaining < MIN_ATTEMPT_MS) {
             break;
         }
 
-        const reply = await tryModel(
-            model,
+        const reply = await raceTargets(
+            targets.slice(start, start + WAVE_SIZE),
             messages,
-            apiKey,
-            Math.min(attemptMs, remaining)
+            isUsable,
+            remaining,
+            attemptMs
         );
 
-        if (reply && isUsable(reply)) {
-            return reply;
-        }
-
         if (reply) {
-            console.warn(`OpenRouter ${model}: reply was not usable`);
+            return reply;
         }
     }
 

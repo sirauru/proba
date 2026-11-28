@@ -33,7 +33,11 @@ function getAssessment(check: DomainCheck): string {
         return "The post shows no email or website. Check the poster's profile on the platform.";
     }
 
-    return "No warning signs found in the domain and email checks.";
+    if (check.domain && check.ageDays === null) {
+        return "The domain was found, but its registration date was not available, so its age could not be judged. This does not mean the domain is safe.";
+    }
+
+    return "No warning signs found in the domain and email checks. This is not proof that the post is safe.";
 }
 
 const NOT_FOUND = "Not found in post";

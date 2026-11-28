@@ -1,9 +1,26 @@
 import { rootDomain } from "./domainCheck";
-import { searchWeb, type SearchResult } from "./tavily";
-import type { CareersCheck, JobDetails } from "@/types/audit";
+import { searchWeb } from "./tavily";
+import type { CareersCheck, JobDetails, Source } from "@/types/audit";
 
 const MAX_RESULTS = 5;
 const ROLE_FILLER = new Set(["and", "the", "for", "with"]);
+const HYPE_PART =
+    /^(urgent(ly)?( hiring)?|(now )?hiring( now)?|immediate( hiring)?|walk[- ]?in( interview)?)$/i;
+
+/*
+ * DOCU: Picks the job title out of a post title, such as URGENT HIRING | L1 Service Desk | Greenhills to L1 Service Desk
+ * @param {string} role - Job title as written in the post
+ * @returns {string} - First part that is not a hype phrase, the whole title when nothing else is left
+ */
+export function searchRole(role: string): string {
+    const parts = role
+        .split(/\s*[|(]\s*/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+    const clean = parts.filter((part) => !HYPE_PART.test(part));
+
+    return clean[0] ?? parts[0] ?? role.trim();
+}
 
 /*
  * DOCU: Splits a job title into lowercase words, dropping filler and words under three characters
@@ -23,7 +40,10 @@ function roleTokens(role: string): string[] {
  * @param {string[]} tokens - Meaningful words of the job title
  * @returns {boolean} - True when the title or content holds enough of the role words
  */
-function mentionsRole(result: SearchResult, tokens: string[]): boolean {
+function mentionsRole(
+    result: { title: string; content: string },
+    tokens: string[]
+): boolean {
     const text = `${result.title} ${result.content}`.toLowerCase();
     const needed = Math.min(tokens.length, 2);
     const found = tokens.filter((token) => text.includes(token)).length;
@@ -37,7 +57,7 @@ function mentionsRole(result: SearchResult, tokens: string[]): boolean {
  * @param {string} domain - Registrable domain of the company site
  * @returns {boolean} - True when the link host reduces to the same registrable domain
  */
-function isOnOfficialSite(result: SearchResult, domain: string): boolean {
+function isOnOfficialSite(result: { url: string }, domain: string): boolean {
     try {
         const host = new URL(result.url).hostname.replace(/^www\./, "");
 
@@ -48,21 +68,32 @@ function isOnOfficialSite(result: SearchResult, domain: string): boolean {
 }
 
 /*
- * DOCU: Looks for the job on the company's own website. The search is limited to the official domain and costs 1 credit.
- * Skipped without a role or an official domain, so no credit is spent.
+ * DOCU: Checks known sources and the official domain for the role. Uses 1 credit; skipped without a role or domain.
  * @param {JobDetails} details - Company and role from the post
  * @param {string} officialDomain - Registrable domain taken from the web sources, empty when none matched the company
+ * @param {Source[]} sources - Web sources already found
  * @returns {Promise<CareersCheck>} - found with the page link, not_found, or skipped
  */
 export async function checkCareers(
     details: JobDetails,
-    officialDomain: string
+    officialDomain: string,
+    sources: Source[] = []
 ): Promise<CareersCheck> {
-    const role = details.role.trim();
+    const role = searchRole(details.role);
     const tokens = roleTokens(role);
 
     if (!officialDomain || tokens.length === 0) {
         return { status: "skipped", url: "" };
+    }
+
+    const known = sources.find(
+        (source) =>
+            isOnOfficialSite(source, officialDomain) &&
+            mentionsRole({ title: source.title, content: source.snippet }, tokens)
+    );
+
+    if (known) {
+        return { status: "found", url: known.url };
     }
 
     const results = await searchWeb(`${role} ${details.company} careers`, {

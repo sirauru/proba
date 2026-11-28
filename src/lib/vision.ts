@@ -7,6 +7,7 @@ const MAX_IMAGES = 3;
 const MAX_IMAGE_CHARS = 1_400_000;
 const MAX_TOTAL_CHARS = 4_100_000;
 const VISION_BUDGET_MS = 30000;
+const VISION_ATTEMPT_MS = 15000;
 const DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
 const IMAGE_PROMPT = `${EXTRACTION_PROMPT}
@@ -81,7 +82,8 @@ export async function extractFromScreenshots(
             },
         ],
         isJsonReply,
-        VISION_BUDGET_MS
+        VISION_BUDGET_MS,
+        VISION_ATTEMPT_MS
     );
 
     return toJobDetails(reply, "screenshot");

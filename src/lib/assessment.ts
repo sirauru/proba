@@ -1,4 +1,4 @@
-import { companyKeys, domainName, rootDomain } from "./domainCheck";
+import { brandKey, companyKeys, domainName, rootDomain } from "./domainCheck";
 import type { CompanyStatus, ListingStatus } from "@/types/audit";
 import type {
     CareersCheck,
@@ -12,12 +12,14 @@ import type {
     RedFlag,
     RedFlagType,
     Source,
+    SourceKind,
     VerdictLabel,
 } from "@/types/audit";
 
 const OLD_DOMAIN_DAYS = 730;
 const MIN_PROFILE_PLATFORMS = 2;
 const MIN_RELIABLE_REVIEWS = 10;
+const PROFILE_PATHS = /\/(cmp|companies|company|reviews|overview)\b/i;
 const COMPANY_SUFFIXES = ["inc", "corp", "co", "ltd", "llc", "group", "global", "ph"];
 const PROFILE_HOSTS = ["indeed.com", "glassdoor.com", "jobstreet.com"];
 const FLAG_TEXT: Record<RedFlagType, string> = {
@@ -50,6 +52,7 @@ type CompanyInput = {
     hasOfficialSite: boolean;
     platforms: number;
     hasBoardProfile: boolean;
+    clean: boolean;
 };
 
 type LabelInput = {
@@ -93,17 +96,60 @@ export function findOfficialSite(sources: Source[], company: string): string {
 }
 
 /*
+ * DOCU: Checks if a link is a company profile or review page, not a job search page
+ * @param {string} url - Source link
+ * @returns {boolean} - True for paths such as /cmp/, /companies/, or /Reviews/
+ */
+export function isProfilePage(url: string): boolean {
+    try {
+        return PROFILE_PATHS.test(new URL(url).pathname);
+    } catch {
+        return false;
+    }
+}
+
+/*
+ * DOCU: Tags a source as the company's own site, a review profile, or other supporting research
+ * @param {Source} source - Web source found for the company
+ * @param {string} officialDomain - Registrable domain of the company site, empty when none was found
+ * @returns {SourceKind} - official, profile, or other
+ */
+export function sourceKind(source: Source, officialDomain: string): SourceKind {
+    const domain = rootDomain(source.source);
+
+    if (officialDomain && domain === officialDomain) {
+        return "official";
+    }
+
+    if (PROFILE_HOSTS.includes(domain) && isProfilePage(source.url)) {
+        return "profile";
+    }
+
+    return "other";
+}
+
+/*
  * DOCU: Counts the different company profile sites among the sources, such as Indeed, Glassdoor, and JobStreet
  * @param {Source[]} sources - Web sources found for the company
+ * @param {string} key - Brand key the profile link must contain
  * @returns {number} - Number of distinct profile sites
  */
-function countProfilePlatforms(sources: Source[]): number {
+function countProfilePlatforms(sources: Source[], key: string): number {
     const platforms = new Set<string>();
+
+    if (key === "") {
+        return 0;
+    }
 
     for (const source of sources) {
         const domain = rootDomain(source.source);
+        const link = source.url.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-        if (PROFILE_HOSTS.includes(domain)) {
+        if (
+            PROFILE_HOSTS.includes(domain) &&
+            isProfilePage(source.url) &&
+            link.includes(key)
+        ) {
             platforms.add(domain);
         }
     }
@@ -135,7 +181,10 @@ function getCompanyStatus(input: CompanyInput): CompanyStatus {
         return "flagged";
     }
 
-    if (input.established) {
+    if (
+        input.established ||
+        (input.clean && input.platforms >= MIN_PROFILE_PLATFORMS)
+    ) {
         return "verified";
     }
 
@@ -150,17 +199,23 @@ function getCompanyStatus(input: CompanyInput): CompanyStatus {
  * DOCU: Rates how well this specific listing is confirmed
  * @param {boolean} hasWarnings - True when the post or domain checks show warning signs
  * @param {boolean} onOfficialSite - True when the company site mentions the role
- * @returns {ListingStatus} - warning, found, or not_confirmed
+ * @param {boolean} onBoard - True when the post was read from a known job board
+ * @returns {ListingStatus} - warning, found, listed, or not_confirmed
  */
 function getListingStatus(
     hasWarnings: boolean,
-    onOfficialSite: boolean
+    onOfficialSite: boolean,
+    onBoard: boolean
 ): ListingStatus {
     if (hasWarnings) {
         return "warning";
     }
 
-    return onOfficialSite ? "found" : "not_confirmed";
+    if (onOfficialSite) {
+        return "found";
+    }
+
+    return onBoard ? "listed" : "not_confirmed";
 }
 
 /*
@@ -247,10 +302,12 @@ export function assessAudit(input: AssessInput): Assessment {
     const findings: Finding[] = [];
     const hasDomainWarnings = check.flags.length > 0;
     const hasPostWarnings = details.redFlags.length > 0;
+    const listedOnBoard = details.listedOn !== "" && details.company !== "";
     let accused = 0;
     let established = false;
     let hasOfficialSite = false;
     let platformCount = 0;
+    let companyConfirmed = false;
 
     function add(kind: FindingKind, text: string) {
         findings.push({ kind, text });
@@ -264,6 +321,20 @@ export function assessAudit(input: AssessInput): Assessment {
         add(
             "unverified",
             "The post shows no email or website, so the domain checks did not run"
+        );
+    }
+
+    if (check.domain && check.ageDays === null) {
+        add(
+            "unverified",
+            `The registration date of ${check.domain} was not available, so its age could not be checked.`
+        );
+    }
+
+    if (details.linksBoard && details.listedOn === "") {
+        add(
+            "unverified",
+            `The copied post links to ${details.linksBoard}. Paste that job link in the Job URL tab to check the listing there.`
         );
     }
 
@@ -316,7 +387,10 @@ export function assessAudit(input: AssessInput): Assessment {
         const negative = count("reviews_negative");
         const positive = count("reviews_positive");
         const officialSite = findOfficialSite(sources, details.company);
-        const platforms = countProfilePlatforms(sources);
+        const platforms = countProfilePlatforms(
+            sources,
+            brandKey(details.company)
+        );
 
         hasOfficialSite = officialSite !== "";
         platformCount = platforms;
@@ -343,6 +417,21 @@ export function assessAudit(input: AssessInput): Assessment {
             !hasDomainWarnings &&
             !hasPostWarnings;
 
+        const reviewConfirmed =
+            platforms >= MIN_PROFILE_PLATFORMS &&
+            accused === 0 &&
+            !hasDomainWarnings &&
+            !hasPostWarnings;
+
+        companyConfirmed = established || (reviewConfirmed && warnings === 0);
+
+        if (!established && reviewConfirmed) {
+            add(
+                "verified",
+                `${details.company} has profiles on ${platforms} review sites`
+            );
+        }
+
         if (established) {
             add(
                 "verified",
@@ -357,14 +446,53 @@ export function assessAudit(input: AssessInput): Assessment {
         }
     }
 
+    const siteSignal =
+        check.domainMatchesCompany === true &&
+        !check.lookalike &&
+        check.ageDays !== null &&
+        check.ageDays >= OLD_DOMAIN_DAYS &&
+        !hasDomainWarnings &&
+        !hasPostWarnings;
+    const boardReviews = details.boardProfile?.reviewCount ?? 0;
+    const boardSignal =
+        details.listedOn !== "" && boardReviews >= MIN_RELIABLE_REVIEWS;
+
+    if (
+        !companyConfirmed &&
+        labelsAvailable &&
+        accused === 0 &&
+        siteSignal &&
+        boardSignal
+    ) {
+        companyConfirmed = true;
+        add(
+            "verified",
+            `The company website ${check.domain} matches the company, and its profile on ${details.listedOn} has ${boardReviews} reviews.`
+        );
+    }
+
     const label = determineLabel({
         details,
         check,
         sources,
         labelsAvailable,
         accused,
-        established,
+        established: companyConfirmed,
     });
+
+    if (listedOnBoard && !hasDomainWarnings && !hasPostWarnings) {
+        add(
+            "verified",
+            `The job listing is published on ${details.listedOn} under the company's name.`
+        );
+    }
+
+    if (listedOnBoard && careers.status !== "found") {
+        add(
+            "unverified",
+            "The employer's direct authorization of this specific job posting has not been independently confirmed."
+        );
+    }
 
     if (careers.status === "found") {
         if (!hasDomainWarnings && !hasPostWarnings) {
@@ -378,20 +506,26 @@ export function assessAudit(input: AssessInput): Assessment {
             "unverified",
             "No page on the company's own site mentioned this role, though careers pages are often missing from search"
         );
-    } else if (label === "LIKELY_LEGITIMATE" && !check.hasContactDetails) {
+    } else if (
+        label === "LIKELY_LEGITIMATE" &&
+        !check.hasContactDetails &&
+        !listedOnBoard
+    ) {
         add("unverified", "The listing itself could not be verified from the post");
     }
 
     const company = getCompanyStatus({
         flagged: accused > 0 || check.lookalike,
-        established,
-        hasOfficialSite,
+        established: companyConfirmed,
+        hasOfficialSite: hasOfficialSite || siteSignal,
         platforms: platformCount,
         hasBoardProfile: details.boardProfile !== null,
+        clean: !hasDomainWarnings && !hasPostWarnings,
     });
     const listing = getListingStatus(
         hasDomainWarnings || hasPostWarnings,
-        careers.status === "found"
+        careers.status === "found",
+        listedOnBoard
     );
 
     return { label, findings, company, listing };

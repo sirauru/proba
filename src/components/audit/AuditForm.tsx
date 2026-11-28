@@ -15,6 +15,8 @@ type AuditFormProps = {
     onUrlChange: (value: string) => void;
     text: string;
     onTextChange: (value: string) => void;
+    linkCount: number;
+    onLinksPasted: (links: string[]) => void;
     screenshots: Screenshot[];
     onScreenshotsChange: (value: Screenshot[]) => void;
     status: AuditStatus;
@@ -35,6 +37,8 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
  * @param {Function} onUrlChange - Receives the new URL value
  * @param {string} text - Pasted description value
  * @param {Function} onTextChange - Receives the new description value
+ * @param {number} linkCount - Number of links captured from pasted page data
+ * @param {Function} onLinksPasted - Receives the links found in pasted page data
  * @param {Screenshot[]} screenshots - Prepared screenshots, up to 3
  * @param {Function} onScreenshotsChange - Receives the new list after an image is added or removed
  * @param {string} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
@@ -51,6 +55,8 @@ export default function AuditForm({
     onUrlChange,
     text,
     onTextChange,
+    linkCount,
+    onLinksPasted,
     screenshots,
     onScreenshotsChange,
     status,
@@ -114,7 +120,12 @@ export default function AuditForm({
                             />
                         </TabPanel>
                         <TabPanel className="p-6">
-                            <TextPanel text={text} onTextChange={onTextChange} />
+                            <TextPanel
+                                text={text}
+                                linkCount={linkCount}
+                                onTextChange={onTextChange}
+                                onLinksPasted={onLinksPasted}
+                            />
                         </TabPanel>
                         <TabPanel className="p-6">
                             <ScreenshotPanel

@@ -4,7 +4,7 @@ import { cleanJobUrl } from "./jina";
 import { getRedis } from "./redis";
 import type { AuditMode, AuditResponse } from "@/types/audit";
 
-const KEY_PREFIX = "audit:v13";
+const KEY_PREFIX = "audit:v23";
 const FULL_TTL_SECONDS = 24 * 60 * 60;
 const SHORT_TTL_SECONDS = 60 * 60;
 
@@ -12,9 +12,14 @@ const SHORT_TTL_SECONDS = 60 * 60;
  * DOCU: Builds the cache key for an audit input. Text ignores case and spacing, links ignore tracking parameters.
  * @param {AuditMode} mode - url, text, or screenshot
  * @param {string} input - Link, pasted text, or screenshot data URL
- * @returns {string} - Key made of the mode and a SHA-256 hash of the cleaned input
+ * @param {string[]} links - Checked links captured from pasted page data, only used in text mode
+ * @returns {string} - Key made of the mode and a SHA-256 hash of the cleaned input and links
  */
-export function buildCacheKey(mode: AuditMode, input: string): string {
+export function buildCacheKey(
+    mode: AuditMode,
+    input: string,
+    links: string[] = []
+): string {
     let normalized = input.trim();
 
     if (mode === "url") {
@@ -23,6 +28,10 @@ export function buildCacheKey(mode: AuditMode, input: string): string {
         normalized = url ? cleanJobUrl(url) : normalized;
     } else if (mode === "text") {
         normalized = normalized.toLowerCase().replace(/\s+/g, " ");
+
+        if (links.length > 0) {
+            normalized += `\n${[...links].sort().join("\n")}`;
+        }
     }
 
     const hash = createHash("sha256").update(normalized).digest("hex");

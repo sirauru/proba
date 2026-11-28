@@ -1,13 +1,25 @@
 "use client";
 
 import { Disclosure, DisclosureButton, DisclosurePanel } from "@headlessui/react";
-import type { Source } from "@/types/audit";
+import type { Source, SourceKind } from "@/types/audit";
+
+const KIND_LABEL: Record<SourceKind, string> = {
+    official: "Company site",
+    profile: "Review profile",
+    other: "",
+};
 
 /*
  * DOCU: Expandable list of the sources behind the score. Each row opens to show the snippet and link.
  * @param {Array} sources - Items shaped as { title, url, source, snippet }
  */
-export default function SourceCitations({ sources }: { sources: Source[] }) {
+export default function SourceCitations({
+    sources,
+    listedOn,
+}: {
+    sources: Source[];
+    listedOn: string;
+}) {
     const sourceItems = sources.map((item) => (
         <Disclosure as="li" key={item.url}>
             {({ open }) => (
@@ -21,6 +33,11 @@ export default function SourceCitations({ sources }: { sources: Source[] }) {
                                 <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-secondary)]">
                                     {item.source}
                                 </span>
+                                {item.kind && item.kind !== "other" && (
+                                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-green-50 border border-green-200 text-green-800">
+                                        {KIND_LABEL[item.kind]}
+                                    </span>
+                                )}
                                 <span className="text-[11px] text-[var(--text-tertiary)] truncate max-w-[280px] sm:max-w-none">
                                     {item.url}
                                 </span>
@@ -74,6 +91,16 @@ export default function SourceCitations({ sources }: { sources: Source[] }) {
                 Every claim links to live evidence. Verify it yourself. Exact
                 URLs returned by search, never just summarized claims.
             </p>
+            {listedOn && (
+                <p className="mt-4 text-[13px] leading-[1.6] text-[var(--text-secondary)]">
+                    Original listing:{" "}
+                    <span className="font-medium text-[var(--text)]">
+                        {listedOn}
+                    </span>
+                    , the link that was submitted. The sources below are
+                    supporting research.
+                </p>
+            )}
             {sources.length > 0 ? (
                 <>
                     <ul className="mt-6 border border-[var(--border)] rounded-[12px] bg-[var(--surface)] divide-y divide-[var(--border)]">

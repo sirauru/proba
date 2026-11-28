@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { AuditError } from "@/lib/auditError";
 import { buildCacheKey, getCachedAudit, saveCachedAudit } from "@/lib/cache";
 import { runAudit } from "@/lib/pipeline";
+import { cleanLinkList } from "@/lib/postLinks";
 import { checkLimits, getVisitorId } from "@/lib/rateLimit";
 import type {
     AuditEvent,
@@ -162,10 +163,12 @@ export async function POST(request: Request) {
         return rejectInput(sizeError);
     }
 
-    const cacheKey = buildCacheKey(mode, input);
+    const links = mode === "text" ? cleanLinkList(body.links) : [];
+    const cacheKey = buildCacheKey(mode, input, links);
     const cached = await getCachedAudit(cacheKey);
 
     if (cached) {
+        console.log(`[${requestId}] cache hit`);
         return streamAudit(requestId, async () => cached);
     }
 
@@ -182,7 +185,7 @@ export async function POST(request: Request) {
     }
 
     return streamAudit(requestId, async (send) => {
-        const response = await runAudit(mode, input, send);
+        const response = await runAudit(mode, input, send, links);
 
         await saveCachedAudit(cacheKey, response);
 

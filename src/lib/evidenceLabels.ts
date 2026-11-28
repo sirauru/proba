@@ -24,7 +24,7 @@ Give each result exactly one label:
 - neutral: anything else, or not about the company.
 Reply with one JSON object and nothing else:
 {"labels": [one label per result, in the same order], "summary": "..."}
-The summary is one or two plain sentences in third person about what the results show about the company. Do not use "we" or "I". Do not mention scores. Do not state anything the results do not say. Wrap the 2 to 4 most important phrases of the summary in double asterisks, each phrase under 5 words, such as **low salary**. Use no other formatting.`;
+The summary is one or two plain sentences in third person about what the results show about the company. Do not use "we" or "I". Do not mention scores. Do not describe job openings or job listings. Do not state anything the results do not say. Wrap the 2 to 4 most important phrases of the summary in double asterisks, each phrase under 5 words, such as **low salary**. Use no other formatting.`;
 
 export type LabeledEvidence = {
     labels: EvidenceLabel[];

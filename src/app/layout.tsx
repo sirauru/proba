@@ -17,9 +17,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-    title: "VeripsAI",
+    title: "VeripsAI | Make Every Application a Safer Choice",
     description:
-        "Paste a job link, description, or screenshot. VeripsAI cross-checks live web discussions, employee reviews, and domain records to flag scams, ghost jobs, and toxic workplaces.",
+        "Paste a job link, description, or screenshot. VeripsAI cross-checks scam reports, employee reviews, and domain records, then shows what is verified and what is not.",
 };
 
 export default function RootLayout({

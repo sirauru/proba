@@ -14,6 +14,7 @@ import ExtractedEntities from "@/components/results/ExtractedEntities";
 import NextSteps from "@/components/results/NextSteps";
 import HowItWorksModal from "@/components/modals/HowItWorksModal";
 import { AuditRequestError, requestAudit } from "@/lib/auditClient";
+import { MAX_LINKS } from "@/lib/clipboard";
 import { packScreenshots } from "@/lib/image";
 import type {
     AuditEvent,
@@ -29,6 +30,7 @@ export default function HomePage() {
     const [tabIndex, setTabIndex] = useState(0);
     const [url, setUrl] = useState("");
     const [text, setText] = useState("");
+    const [links, setLinks] = useState<string[]>([]);
     const [screenshots, setScreenshots] = useState<Screenshot[]>([]);
     const [status, setStatus] = useState<AuditStatus>("idle");
     const [stepDetails, setStepDetails] = useState<string[]>([]);
@@ -95,7 +97,11 @@ export default function HomePage() {
 
         try {
             const response = await requestAudit(
-                { mode: modes[tabIndex], input },
+                {
+                    mode: modes[tabIndex],
+                    input,
+                    ...(tabIndex === 1 && links.length > 0 ? { links } : {}),
+                },
                 handleEvent,
                 controller.signal
             );
@@ -126,6 +132,20 @@ export default function HomePage() {
         auditAbortRef.current?.abort();
     }
 
+    function handleTextChange(value: string) {
+        setText(value);
+
+        if (value.trim() === "") {
+            setLinks([]);
+        }
+    }
+
+    function handleLinksPasted(found: string[]) {
+        setLinks((previous) =>
+            [...new Set([...previous, ...found])].slice(0, MAX_LINKS)
+        );
+    }
+
     function handleUrlChange(value: string) {
         setUrl(value);
         setIsBlocked(false);
@@ -136,6 +156,7 @@ export default function HomePage() {
         setResult(null);
         setUrl("");
         setText("");
+        setLinks([]);
         setScreenshots([]);
         setIsBlocked(false);
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -154,7 +175,9 @@ export default function HomePage() {
                         onUrlChange={handleUrlChange}
                         isBlocked={isBlocked}
                         text={text}
-                        onTextChange={setText}
+                        onTextChange={handleTextChange}
+                        linkCount={links.length}
+                        onLinksPasted={handleLinksPasted}
                         screenshots={screenshots}
                         onScreenshotsChange={setScreenshots}
                         status={status}
@@ -178,13 +201,18 @@ export default function HomePage() {
                                     sourceCount={result.sources.length}
                                     company={result.verdict.company}
                                     listing={result.verdict.listing}
+                                    analyzed={result.verdict.analyzed}
+                                    listedOn={result.details.listedOn}
                                 />
                                 <JobFactsCard facts={result.details.facts} />
                                 <DomainMismatchTable
                                     details={result.details}
                                     check={result.domainCheck}
                                 />
-                                <SourceCitations sources={result.sources} />
+                                <SourceCitations
+                                    sources={result.sources}
+                                    listedOn={result.details.listedOn}
+                                />
                                 <PipelineSteps />
                             </div>
                             <div className="lg:sticky lg:top-[88px] self-start">

@@ -24,8 +24,8 @@ const steps = [
         finished: "Checked domain registration:",
     },
     {
-        running: "Scanning Reddit, Glassdoor, Indeed discussions...",
-        finished: "Scanned Reddit, Glassdoor, Indeed discussions:",
+        running: "Searching scam reports, reviews, and the company site...",
+        finished: "Searched scam reports, reviews, and the company site:",
     },
     {
         running: "Building the verdict from the evidence...",
