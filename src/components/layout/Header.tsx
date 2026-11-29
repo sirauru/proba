@@ -13,7 +13,8 @@ export default function Header({ onOpenHowItWorks }: HeaderProps) {
     <header className="sticky top-0 z-30 backdrop-blur-[12px] border-b border-[var(--border)] bg-[var(--surface)]/80">
       <div className="mx-auto max-w-[1160px] px-6 sm:px-8 h-[64px] flex items-center justify-between">
         <div className="flex items-center gap-10">
-          <div className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--text)]">
+          <div className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.02em] text-[var(--text)]">
+            <img src="/icon.svg" alt="" className="w-7 h-7 shrink-0" />
             Proba
           </div>
           <nav className="hidden md:flex items-center gap-8">
