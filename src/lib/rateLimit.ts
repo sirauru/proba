@@ -7,12 +7,16 @@ const DAILY_LIMIT = 8;
 const DAILY_WINDOW = "1 d";
 
 export type LimitResult = {
-    allowed: boolean;
-    message: string;
-    retryAfterSeconds: number;
+  allowed: boolean;
+  message: string;
+  retryAfterSeconds: number;
 };
 
-const ALLOWED: LimitResult = { allowed: true, message: "", retryAfterSeconds: 0 };
+const ALLOWED: LimitResult = {
+  allowed: true,
+  message: "",
+  retryAfterSeconds: 0,
+};
 
 let limiters: { visitor: Ratelimit; daily: Ratelimit } | null = null;
 
@@ -21,10 +25,10 @@ let limiters: { visitor: Ratelimit; daily: Ratelimit } | null = null;
  * @returns {boolean} - True when limits should be checked
  */
 function limitsEnabled(): boolean {
-    return (
-        process.env.NODE_ENV === "production" ||
-        process.env.RATE_LIMIT_IN_DEV === "true"
-    );
+  return (
+    process.env.NODE_ENV === "production" ||
+    process.env.RATE_LIMIT_IN_DEV === "true"
+  );
 }
 
 /*
@@ -32,28 +36,28 @@ function limitsEnabled(): boolean {
  * @returns {{ visitor: Ratelimit; daily: Ratelimit } | null} - The limiters, or null when Redis is not configured
  */
 function getLimiters(): { visitor: Ratelimit; daily: Ratelimit } | null {
-    const redis = getRedis();
+  const redis = getRedis();
 
-    if (!redis) {
-        return null;
-    }
+  if (!redis) {
+    return null;
+  }
 
-    if (!limiters) {
-        limiters = {
-            visitor: new Ratelimit({
-                redis,
-                limiter: Ratelimit.slidingWindow(VISITOR_LIMIT, VISITOR_WINDOW),
-                prefix: "limit:visitor",
-            }),
-            daily: new Ratelimit({
-                redis,
-                limiter: Ratelimit.fixedWindow(DAILY_LIMIT, DAILY_WINDOW),
-                prefix: "limit:daily",
-            }),
-        };
-    }
+  if (!limiters) {
+    limiters = {
+      visitor: new Ratelimit({
+        redis,
+        limiter: Ratelimit.slidingWindow(VISITOR_LIMIT, VISITOR_WINDOW),
+        prefix: "limit:visitor",
+      }),
+      daily: new Ratelimit({
+        redis,
+        limiter: Ratelimit.fixedWindow(DAILY_LIMIT, DAILY_WINDOW),
+        prefix: "limit:daily",
+      }),
+    };
+  }
 
-    return limiters;
+  return limiters;
 }
 
 /*
@@ -62,9 +66,12 @@ function getLimiters(): { visitor: Ratelimit; daily: Ratelimit } | null {
  * @returns {string} - First address in x-forwarded-for, then x-real-ip, then "unknown"
  */
 export function getVisitorId(request: Request): string {
-    const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0].trim();
+  const forwarded = request.headers
+    .get("x-forwarded-for")
+    ?.split(",")[0]
+    .trim();
 
-    return forwarded || request.headers.get("x-real-ip") || "unknown";
+  return forwarded || request.headers.get("x-real-ip") || "unknown";
 }
 
 /*
@@ -74,14 +81,14 @@ export function getVisitorId(request: Request): string {
  * @returns {LimitResult} - Refusal with the message and the wait in seconds
  */
 function deny(message: string, resetAt: number): LimitResult {
-    const seconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
-    const minutes = Math.max(1, Math.ceil(seconds / 60));
+  const seconds = Math.max(1, Math.ceil((resetAt - Date.now()) / 1000));
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
 
-    return {
-        allowed: false,
-        message: message.replace("{minutes}", String(minutes)),
-        retryAfterSeconds: seconds,
-    };
+  return {
+    allowed: false,
+    message: message.replace("{minutes}", String(minutes)),
+    retryAfterSeconds: seconds,
+  };
 }
 
 /*
@@ -91,38 +98,38 @@ function deny(message: string, resetAt: number): LimitResult {
  * @returns {Promise<LimitResult>} - Allowed, or a refusal with a message and the wait in seconds
  */
 export async function checkLimits(visitorId: string): Promise<LimitResult> {
-    if (!limitsEnabled()) {
-        return ALLOWED;
+  if (!limitsEnabled()) {
+    return ALLOWED;
+  }
+
+  const active = getLimiters();
+
+  if (!active) {
+    return ALLOWED;
+  }
+
+  try {
+    const visitor = await active.visitor.limit(visitorId);
+
+    if (!visitor.success) {
+      return deny(
+        "Too many audits from this connection. Try again in {minutes} minutes.",
+        visitor.reset,
+      );
     }
 
-    const active = getLimiters();
+    const daily = await active.daily.limit("all");
 
-    if (!active) {
-        return ALLOWED;
+    if (!daily.success) {
+      return deny(
+        "Proba reached its daily audit limit. Try again tomorrow.",
+        daily.reset,
+      );
     }
 
-    try {
-        const visitor = await active.visitor.limit(visitorId);
-
-        if (!visitor.success) {
-            return deny(
-                "Too many audits from this connection. Try again in {minutes} minutes.",
-                visitor.reset
-            );
-        }
-
-        const daily = await active.daily.limit("all");
-
-        if (!daily.success) {
-            return deny(
-                "VeripsAI reached its daily audit limit. Try again tomorrow.",
-                daily.reset
-            );
-        }
-
-        return ALLOWED;
-    } catch {
-        console.warn("Rate limit check failed");
-        return ALLOWED;
-    }
+    return ALLOWED;
+  } catch {
+    console.warn("Rate limit check failed");
+    return ALLOWED;
+  }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import BlockedNotice from "./BlockedNotice";
 import { isBlockedUrl } from "@/lib/blockedPlatforms";
 
@@ -9,6 +10,7 @@ type UrlPanelProps = {
     onUrlChange: (value: string) => void;
     onPasteText: () => void;
     onUploadScreenshot: () => void;
+    onSubmit: () => void;
 };
 
 /*
@@ -18,6 +20,7 @@ type UrlPanelProps = {
  * @param {Function} onUrlChange - Receives the new input value
  * @param {Function} onPasteText - Switches the form to the Paste Text tab
  * @param {Function} onUploadScreenshot - Switches the form to the Screenshot tab
+ * @param {Function} onSubmit - Starts the audit when Enter is pressed
  */
 export default function UrlPanel({
     url,
@@ -25,8 +28,10 @@ export default function UrlPanel({
     onUrlChange,
     onPasteText,
     onUploadScreenshot,
+    onSubmit,
 }: UrlPanelProps) {
     const showNotice = isBlocked || isBlockedUrl(url);
+    const inputRef = useRef<HTMLInputElement>(null);
 
     async function handlePaste() {
         try {
@@ -34,6 +39,7 @@ export default function UrlPanel({
 
             if (clipboardText) {
                 onUrlChange(clipboardText);
+                inputRef.current?.focus();
             }
         } catch {
             return;
@@ -48,8 +54,15 @@ export default function UrlPanel({
                 </label>
                 <input
                     id="job-url"
+                    ref={inputRef}
                     value={url}
                     onChange={(event) => onUrlChange(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                            event.preventDefault();
+                            onSubmit();
+                        }
+                    }}
                     placeholder="https://www.linkedin.com/jobs/view/..."
                     className="w-full h-[44px] px-4 pr-[72px] rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[14px] placeholder:text-[var(--text-tertiary)] focus:outline-none focus:border-[var(--border-strong)] focus:ring-1 focus:ring-[var(--border-strong)]"
                 />

@@ -87,6 +87,12 @@ export default function AuditForm({
         return screenshots.length > 0;
     }
 
+    function submitIfReady() {
+        if (hasInput() && !isBusy) {
+            onSubmit();
+        }
+    }
+
     const tabButtons = tabLabels.map((label) => (
         <Tab key={label} as={Fragment}>
             {({ selected }) => (
@@ -191,6 +197,7 @@ export default function AuditForm({
                                 onUrlChange={onUrlChange}
                                 isBlocked={isBlocked}
                                 onPasteText={() => onTabChange(1)}
+                                onSubmit={submitIfReady}
                                 onUploadScreenshot={() => onTabChange(2)}
                             />
                         </TabPanel>
@@ -200,6 +207,7 @@ export default function AuditForm({
                                 linkCount={linkCount}
                                 onTextChange={onTextChange}
                                 onLinksPasted={onLinksPasted}
+                                onSubmit={submitIfReady}
                             />
                         </TabPanel>
                         <TabPanel className="p-6">

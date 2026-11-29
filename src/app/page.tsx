@@ -93,6 +93,24 @@ export default function HomePage() {
         }
     }, [status]);
 
+    useEffect(() => {
+        const isRunning = status !== "idle" && status !== "done";
+
+        if (!isRunning || isHowOpen) {
+            return;
+        }
+
+        function handleKey(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                handleCancel();
+            }
+        }
+
+        window.addEventListener("keydown", handleKey);
+
+        return () => window.removeEventListener("keydown", handleKey);
+    }, [status, isHowOpen]);
+
     function handleEvent(event: AuditEvent) {
         eventSeenRef.current = true;
 
