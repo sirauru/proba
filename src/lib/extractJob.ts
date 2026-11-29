@@ -179,7 +179,7 @@ function cleanBoardProfile(
 
 /*
  * DOCU: Checks if a model reply holds a JSON object
- * @param {string} reply - Model reply
+ * @param {string} reply - Raw model text, may not be valid JSON
  * @returns {boolean} - True when a JSON object can be read from the reply
  */
 export function isJsonReply(reply: string): boolean {
@@ -192,7 +192,7 @@ export function isJsonReply(reply: string): boolean {
  * @param {string} subject - Word used in the not found message, such as text or screenshot
  * @param {string | null} sourceText - Job post text used to check the quoted scam signs, null when the post is an image
  * @returns {JobDetails} - Cleaned job details, empty strings for missing values
- * @throws {AuditError} - AI_FAILED when the reply is not usable JSON, NO_JOB_FOUND when company and role are both empty
+ * @throws {AuditError} - AI_FAILED for unusable JSON, NOT_A_POST for a scam notice, NO_JOB_FOUND when company and role are empty
  */
 export function toJobDetails(
     raw: string,
@@ -247,10 +247,9 @@ export function toJobDetails(
 }
 
 /*
- * DOCU: Asks the AI for company, role, recruiter email, and website found in a job post
- * @param {string} jobText - Plain text of the job post
+ * DOCU: Asks the AI for the job details in a post, then adds a payment request found by text match when the AI missed it
  * @returns {Promise<JobDetails>} - Cleaned job details, empty strings for missing values
- * @throws {AuditError} - AI_FAILED when no model gives usable JSON, NO_JOB_FOUND when company and role are both empty
+ * @throws {AuditError} - AI_FAILED, NOT_A_POST, or NO_JOB_FOUND, same as toJobDetails
  */
 export async function extractJobDetails(jobText: string): Promise<JobDetails> {
     const raw = await askModel(

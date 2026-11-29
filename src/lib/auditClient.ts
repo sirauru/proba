@@ -39,8 +39,6 @@ function parseEvent(line: string): AuditEvent | null {
 
 /*
  * DOCU: Sends one audit request and reads its stream. The read stops when the signal aborts.
- * @param {AuditRequest} payload - Input mode and the input value
- * @param {(event: AuditEvent) => void} onEvent - Receives stage and detail events as they arrive
  * @param {AbortSignal} signal - Aborts the request and the stream read
  * @returns {Promise<AuditResponse>} - Final audit result
  * @throws {AuditRequestError} - When the input is rejected, the audit fails, or the stream ends without a result
@@ -110,11 +108,9 @@ async function readAuditStream(
 /*
  * DOCU: Sends an audit request with a 65 second limit and reports progress events while the audit runs.
  * The limit sits above the server limit of 60 seconds, so the server answers first.
- * @param {AuditRequest} payload - Input mode and the input value
- * @param {(event: AuditEvent) => void} onEvent - Receives stage and detail events as they arrive
- * @param {AbortSignal} cancelSignal - Optional signal from a Cancel button, aborting it ends the audit with code CANCELLED
+ * @param {AbortSignal} cancelSignal - Optional, aborting it ends the audit with code CANCELLED
  * @returns {Promise<AuditResponse>} - Final audit result
- * @throws {AuditRequestError} - When the input is rejected, the audit fails, the limit passes, the connection fails, the visitor cancels, or the stream ends without a result
+ * @throws {AuditRequestError} - When the audit fails, times out, loses connection, or is cancelled
  */
 export async function requestAudit(
     payload: AuditRequest,

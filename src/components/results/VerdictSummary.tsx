@@ -5,6 +5,7 @@ import type {
     ListingStatus,
     VerdictLabel,
 } from "@/types/audit";
+import Tooltip from "@/components/ui/Tooltip";
 
 type VerdictSummaryProps = {
     label: VerdictLabel;
@@ -139,22 +140,25 @@ const LISTING_KIND: Record<ListingStatus, FindingKind> = {
 
 /*
  * DOCU: One status line with an icon, such as Company: Appears to be a real company
- * @param {string} title - Name of the line
  * @param {FindingKind} kind - Picks the icon and color
- * @param {string} text - Status text
+ * @param {string} hint - Explanation shown in the tooltip
  */
 function StatusLine({
     title,
     kind,
     text,
+    hint,
 }: {
     title: string;
     kind: FindingKind;
     text: string;
+    hint: string;
 }) {
     return (
         <li className="flex gap-2 items-start">
-            <FindingIcon kind={kind} />
+            <Tooltip text={hint}>
+                <FindingIcon kind={kind} />
+            </Tooltip>
             <span className="min-w-0 break-words">
                 <span className="text-[var(--text-tertiary)]">{title}: </span>
                 <span className="font-medium text-[var(--text)]">{text}</span>
@@ -163,6 +167,43 @@ function StatusLine({
     );
 }
 
+const LABEL_HINT: Record<VerdictLabel, string> = {
+    LIKELY_LEGITIMATE:
+        "Evidence supports that this job is real. It is not a guarantee, so verify before sharing documents.",
+    SUSPICIOUS:
+        "Some warning signs were found. Read the findings before going further.",
+    LIKELY_SCAM:
+        "Strong signs of a scam were found. Do not send money or personal documents.",
+    UNVERIFIED:
+        "Not enough evidence either way. This is not a scam verdict.",
+};
+
+const FINDING_HINT: Record<FindingKind, string> = {
+    verified: "Checked and confirmed.",
+    warning: "A warning sign. Read it before going further.",
+    unverified:
+        "Could not be checked. Missing information is not a warning by itself.",
+    reputation: "What employees say about this employer.",
+};
+
+const COMPANY_HINT: Record<CompanyStatus, string> = {
+    verified:
+        "The company has a visible online presence and no scam reports were found.",
+    partial:
+        "Some evidence the company exists, such as a profile or a website. Not enough to confirm it.",
+    unverified: "No reliable evidence of this company was found online.",
+    flagged:
+        "Sources report scams or lookalike domains tied to this company.",
+};
+
+const LISTING_HINT: Record<ListingStatus, string> = {
+    found: "The company's own website mentions this role.",
+    listed: "The job is published on a job site. Job sites do not verify every employer.",
+    not_confirmed:
+        "The listing could not be matched to the company's own site or a known job site.",
+    warning: "The post or its domain checks show warning signs.",
+};
+
 const GROUPS: { kind: FindingKind; title: string }[] = [
     { kind: "verified", title: "Verified" },
     { kind: "warning", title: "Warning signs" },
@@ -170,11 +211,6 @@ const GROUPS: { kind: FindingKind; title: string }[] = [
     { kind: "reputation", title: "Workplace reputation" },
 ];
 
-/*
- * DOCU: Icon for the verdict label. Shield with a check for likely legitimate, warning triangle for suspicious,
- * shield with a cross for likely scam, question circle for unverified. The icon takes the color of its parent.
- * @param {VerdictLabel} label - Verdict label
- */
 function LabelIcon({ label }: { label: VerdictLabel }) {
     return (
         <svg
@@ -219,13 +255,9 @@ function LabelIcon({ label }: { label: VerdictLabel }) {
 
 /*
  * DOCU: Verdict headline with its icon, findings grouped by kind, and the summary of the web sources
- * @param {VerdictLabel} label - Verdict label
- * @param {Finding[]} findings - Findings with their kind, shown in groups
- * @param {string} summary - Short text about the verdict and what the web sources show
- * @param {number} sourceCount - Number of web sources found for the company
- * @param {CompanyStatus} company - How well the company is confirmed
- * @param {ListingStatus} listing - How well this listing is confirmed
+ * @param {string} summary - Verdict text, key phrases wrapped in ** for highlighting
  * @param {boolean} analyzed - False when the AI could not read the web sources
+ * @param {string} listedOn - Job board name, shown when the listing is on a job site
  */
 export default function VerdictSummary({
     label,
@@ -252,7 +284,9 @@ export default function VerdictSummary({
                 <ul className="space-y-2 text-[13px] leading-[1.5] text-[var(--text-secondary)]">
                     {items.map((item) => (
                         <li key={item.text} className="flex gap-2">
-                            <FindingIcon kind={item.kind} />
+                            <Tooltip text={FINDING_HINT[item.kind]}>
+                                <FindingIcon kind={item.kind} />
+                            </Tooltip>
                             <span className="min-w-0 break-words">
                                 {item.text}
                             </span>
@@ -268,8 +302,10 @@ export default function VerdictSummary({
             <div className="flex flex-wrap gap-8 items-start">
                 <div>
                     <div className={`flex items-center gap-3 ${LABEL_COLOR[label]}`}>
-                        <LabelIcon label={label} />
-                        <div className="text-[32px] sm:text-[40px] font-semibold tracking-[-0.03em] leading-none">
+                        <Tooltip text={LABEL_HINT[label]}>
+                            <LabelIcon label={label} />
+                        </Tooltip>
+                        <div className="text-[clamp(26px,7vw,40px)] font-semibold tracking-[-0.03em] leading-none">
                             {LABEL_TEXT[label]}
                         </div>
                     </div>
@@ -282,6 +318,7 @@ export default function VerdictSummary({
                             title="Company"
                             kind={COMPANY_KIND[company]}
                             text={COMPANY_TEXT[company]}
+                            hint={COMPANY_HINT[company]}
                         />
                         <StatusLine
                             title="This listing"
@@ -295,6 +332,7 @@ export default function VerdictSummary({
                                     ? `Listed on ${listedOn}`
                                     : LISTING_TEXT[listing]
                             }
+                            hint={LISTING_HINT[listing]}
                         />
                     </ul>
                     {!analyzed && (
@@ -320,6 +358,38 @@ export default function VerdictSummary({
                 <p className="mt-8 max-w-[560px] text-[14px] leading-[1.6] text-[var(--text-secondary)]">
                     {highlightSummary(summary)}
                 </p>
+            )}
+            {label === "UNVERIFIED" && (
+                <div
+                    role="note"
+                    className="mt-6 flex max-w-[560px] gap-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] p-4"
+                >
+                    <svg
+                        className="w-5 h-5 shrink-0 mt-0.5 text-[var(--text-secondary)]"
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <circle cx="10" cy="10" r="8" />
+                        <path d="M10 9v4.5" />
+                        <path d="M10 6.5h.01" />
+                    </svg>
+                    <p className="text-[13px] leading-[1.6] text-[var(--text-secondary)]">
+                        <span className="font-medium text-[var(--text)]">
+                            Important: Unverified does not automatically mean suspicious 
+                            or a scam.
+                        </span>{" "}
+                        It means VeripsAI does not have enough evidence to determine 
+                        whether this job is genuine, misleading, fraudulent, or 
+                        potentially a scam. Verify the company and job listing 
+                        through official sources before sharing personal information, 
+                        documents, or money.
+                    </p>
+                </div>
             )}
         </div>
     );

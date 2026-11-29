@@ -46,10 +46,10 @@ function parseImages(raw: string): string[] | null {
 }
 
 /*
- * DOCU: Reads company, role, recruiter email, and website from up to 3 screenshots of one job post with a free vision model
+ * DOCU: Reads the job details from up to 3 screenshots of one job post with a free vision model
  * @param {string} raw - JSON list of image data URLs, PNG, JPEG, or WebP in base64
  * @returns {Promise<JobDetails>} - Cleaned job details, empty strings for missing values
- * @throws {AuditError} - INVALID_INPUT for a bad image list, NO_JOB_FOUND when no job is readable, AI_FAILED when no model gives usable JSON
+ * @throws {AuditError} - INVALID_INPUT for a bad image list, AI_FAILED, NOT_A_POST, or NO_JOB_FOUND, same as toJobDetails
  */
 export async function extractFromScreenshots(
     raw: string

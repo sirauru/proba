@@ -7,9 +7,9 @@ import type { Screenshot } from "@/types/audit";
 const MAX_NAME_CHARS = 28;
 
 /*
- * DOCU: Shortens a long file name in the middle and keeps the extension, such as screencapture-ph-jobs....png
+  * DOCU: Shortens a long file name in the middle while keeping the extension.
  * @param {string} name - File name
- * @returns {string} - The name unchanged when short, otherwise cut to 28 characters with ... before the extension
+  * @returns {string} - Original name or a 28-character name with ... before the extension
  */
 function shortenName(name: string): string {
     if (name.length <= MAX_NAME_CHARS) {
@@ -180,11 +180,6 @@ export default function ScreenshotPanel({
                     {message}
                 </p>
             )}
-            <p className="mt-3 text-[11px] text-[var(--text-tertiary)]">
-                Long post? Split it across up to {MAX_SCREENSHOTS} screenshots,
-                in reading order. Crop out names, phone numbers, and other
-                personal details before uploading.
-            </p>
         </div>
     );
 }

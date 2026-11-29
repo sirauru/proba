@@ -153,7 +153,6 @@ export function domainName(domain: string): string {
 
 /*
  * DOCU: Gets the display name of a job board from a host, such as ph.jobstreet.com to JobStreet
- * @param {string} host - Host name of the job link
  * @returns {string} - Board name, empty when the host is not a known job board
  */
 export function jobBoardName(host: string): string {
@@ -183,7 +182,7 @@ export function companyTokens(company: string): string[] {
 }
 
 /*
- * DOCU: Gets the company profile link key, such as empireeast.
+ * DOCU: Gets the brand key used to match company profile links, such as empireeast
  * @param {string} company - Company name as written in the post
  * @returns {string} - Brand key, empty when the name has no usable word
  */
@@ -229,7 +228,6 @@ export function companyKeys(company: string): string[] {
 
 /*
  * DOCU: Formats a registration date as an age with the date, such as 12 days ago (2024-11-12)
- * @param {Date} date - Registration date
  * @param {number} ageDays - Whole days since the registration
  * @returns {string} - Readable age followed by the ISO date
  */
@@ -280,7 +278,6 @@ export async function checkOfficialSite(
 
 /*
  * DOCU: Runs the domain and email checks on the details found in a job post
- * @param {JobDetails} details - Company, role, email, and website from the post
  * @returns {Promise<DomainCheck>} - Check results and a list of readable flags
  */
 export async function checkDomains(details: JobDetails): Promise<DomainCheck> {

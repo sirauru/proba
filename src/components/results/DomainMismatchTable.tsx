@@ -1,23 +1,13 @@
-import { Fragment } from "react";
 import type { DomainCheck, JobDetails } from "@/types/audit";
-import StatusBadge from "./StatusBadge";
-
-type Badge = {
-    status: "verified" | "mismatch";
-    text: string;
-};
-
-type Row = {
-    label: string;
-    value: string;
-    emphasis?: boolean;
-    badge?: Badge;
-};
+import InfoTable, { type InfoBadge, type InfoRow } from "./InfoTable";
 
 type DomainMismatchTableProps = {
     details: JobDetails;
     check: DomainCheck;
 };
+
+const NOT_FOUND = "Not found in post";
+const NOT_AVAILABLE = "Not available";
 
 /*
  * DOCU: Writes the assessment line from the check result
@@ -40,17 +30,12 @@ function getAssessment(check: DomainCheck): string {
     return "No warning signs found in the domain and email checks. This is not proof that the post is safe.";
 }
 
-const NOT_FOUND = "Not found in post";
-const NOT_AVAILABLE = "Not available";
-const labelCell =
-    "px-4 py-3 bg-[var(--surface-2)]/60 text-[var(--text-tertiary)] border-r border-[var(--border)]";
-
 /*
  * DOCU: Picks the badge for the checked domain from the company name comparison
  * @param {DomainCheck} check - Domain check result
- * @returns {Badge | undefined} - Badge, or undefined when no comparison was possible
+ * @returns {InfoBadge | undefined} - Badge, or undefined when no comparison was possible
  */
-function getDomainBadge(check: DomainCheck): Badge | undefined {
+function getDomainBadge(check: DomainCheck): InfoBadge | undefined {
     if (check.lookalike) {
         return { status: "mismatch", text: "Lookalike of company name" };
     }
@@ -69,9 +54,9 @@ function getDomainBadge(check: DomainCheck): Badge | undefined {
 /*
  * DOCU: Picks the badge for the domain age
  * @param {DomainCheck} check - Domain check result
- * @returns {Badge | undefined} - Badge, or undefined when the registration date is unknown
+ * @returns {InfoBadge | undefined} - Badge, or undefined for an unknown registration date
  */
-function getAgeBadge(check: DomainCheck): Badge | undefined {
+function getAgeBadge(check: DomainCheck): InfoBadge | undefined {
     if (check.isNewDomain) {
         return { status: "mismatch", text: "New domain" };
     }
@@ -87,9 +72,9 @@ function getAgeBadge(check: DomainCheck): Badge | undefined {
  * DOCU: Picks the badge for the contact email
  * @param {DomainCheck} check - Domain check result
  * @param {string} email - Contact email found in the post
- * @returns {Badge | undefined} - Badge, or undefined when there is no email or nothing to compare
+ * @returns {InfoBadge | undefined} - Badge, or undefined when there is no comparable email
  */
-function getEmailBadge(check: DomainCheck, email: string): Badge | undefined {
+function getEmailBadge(check: DomainCheck, email: string): InfoBadge | undefined {
     if (!email) {
         return undefined;
     }
@@ -118,30 +103,31 @@ export default function DomainMismatchTable({
     details,
     check,
 }: DomainMismatchTableProps) {
-    const registered =
-        check.registered || (check.domain ? NOT_AVAILABLE : NOT_FOUND);
-
-    const rows: Row[] = [
+    const rows: InfoRow[] = [
         {
             label: "Claimed Company",
             value: details.company || NOT_FOUND,
             emphasis: true,
+            muted: !details.company,
         },
         {
             label: "Domain Checked",
             value: check.domain || NOT_FOUND,
             emphasis: true,
+            muted: !check.domain,
             badge: getDomainBadge(check),
         },
         {
             label: "Registered",
-            value: registered,
+            value: check.registered || (check.domain ? NOT_AVAILABLE : NOT_FOUND),
+            muted: !check.registered,
             badge: getAgeBadge(check),
         },
         {
             label: "Contact Email",
             value: details.email || NOT_FOUND,
             emphasis: true,
+            muted: !details.email,
             badge: getEmailBadge(check, details.email),
         },
         {
@@ -149,35 +135,6 @@ export default function DomainMismatchTable({
             value: getAssessment(check),
         },
     ];
-
-    const rowCells = rows.map((row) => {
-        const isMissing = row.value === NOT_FOUND || row.value === NOT_AVAILABLE;
-        let valueStyle = "text-[var(--text)]";
-
-        if (isMissing) {
-            valueStyle = "text-[var(--text-tertiary)]";
-        } else if (row.emphasis) {
-            valueStyle = "font-medium text-[var(--text)]";
-        }
-
-        return (
-            <Fragment key={row.label}>
-                <dt className={labelCell}>{row.label}</dt>
-                <dd className={`px-4 py-3 min-w-0 break-words ${valueStyle}`}>
-                    {row.value}
-                    {row.badge && (
-                        <>
-                            {" "}
-                            <StatusBadge
-                                status={row.badge.status}
-                                label={row.badge.text}
-                            />
-                        </>
-                    )}
-                </dd>
-            </Fragment>
-        );
-    });
 
     return (
         <section className="mt-12 border-t border-[var(--border)] pt-10">
@@ -189,11 +146,7 @@ export default function DomainMismatchTable({
                 the domain matches the company, how old it is, and whether the
                 email comes from a free provider.
             </p>
-            <div className="mt-6 border border-[var(--border)] rounded-[12px] bg-[var(--surface)] overflow-hidden">
-                <dl className="grid grid-cols-[140px_1fr] sm:grid-cols-[160px_1fr] text-[13px] divide-y divide-[var(--border)]">
-                    {rowCells}
-                </dl>
-            </div>
+            <InfoTable rows={rows} />
         </section>
     );
 }

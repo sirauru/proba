@@ -10,8 +10,41 @@ const KIND_LABEL: Record<SourceKind, string> = {
 };
 
 /*
- * DOCU: Expandable list of the sources behind the score. Each row opens to show the snippet and link.
- * @param {Array} sources - Items shaped as { title, url, source, snippet }
+ * DOCU: Icon before a source type label
+ * @param {SourceKind} kind - Check for the company site, star for a review profile
+ */
+function KindIcon({ kind }: { kind: SourceKind }) {
+    return (
+        <svg
+            className={`w-3.5 h-3.5 shrink-0 ${
+                kind === "official"
+                    ? "text-green-600"
+                    : "text-[var(--text-tertiary)]"
+            }`}
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            {kind === "official" ? (
+                <>
+                    <circle cx="10" cy="10" r="7.5" />
+                    <path d="M6.8 10.2l2.2 2.2 4.2-4.4" />
+                </>
+            ) : (
+                <path d="M10 3l2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 13.8 5.8 16l.8-4.7L3.2 8l4.7-.7L10 3z" />
+            )}
+        </svg>
+    );
+}
+
+/*
+ * DOCU: Displays expandable sources. Each row reveals its snippet and link.
+ * @param {Source[]} sources - Items shaped as { title, url, source, snippet, kind }
+ * @param {string} listedOn - Job board from the submitted URL, empty for text and screenshots
  */
 export default function SourceCitations({
     sources,
@@ -24,32 +57,36 @@ export default function SourceCitations({
         <Disclosure as="li" key={item.url}>
             {({ open }) => (
                 <>
-                    <DisclosureButton className="w-full px-5 py-4 flex items-start justify-between gap-4 text-left hover:bg-[var(--surface-2)]/50 transition-colors">
-                        <div className="min-w-0">
-                            <div className="text-[13px] font-medium text-[var(--text)] leading-[1.4]">
+                    <DisclosureButton className="flex w-full items-start justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-[var(--surface-2)]/50 sm:gap-4 sm:px-5">
+                        <div className="min-w-0 flex-1">
+                            <div
+                                title={item.title}
+                                className="truncate text-[13px] font-medium leading-[1.4] text-[var(--text)]"
+                            >
                                 {item.title}
                             </div>
-                            <div className="mt-1 flex items-center gap-2">
-                                <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-secondary)]">
+                            <div className="mt-1.5 flex flex-nowrap items-center gap-x-2">
+                                <span className="min-w-0 truncate rounded border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
                                     {item.source}
                                 </span>
                                 {item.kind && item.kind !== "other" && (
-                                    <span className="text-[11px] px-1.5 py-0.5 rounded bg-green-50 border border-green-200 text-green-800">
+                                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-[var(--text-secondary)]">
+                                        <KindIcon kind={item.kind} />
                                         {KIND_LABEL[item.kind]}
                                     </span>
                                 )}
-                                <span className="text-[11px] text-[var(--text-tertiary)] truncate max-w-[280px] sm:max-w-none">
+                                <span className="hidden min-w-0 flex-1 truncate text-[11px] text-[var(--text-tertiary)] sm:block">
                                     {item.url}
                                 </span>
                             </div>
                         </div>
                         <div
-                            className={`shrink-0 w-6 h-6 rounded-full border border-[var(--border)] flex items-center justify-center transition-transform ${
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--border)] transition-transform ${
                                 open ? "rotate-180" : ""
                             }`}
                         >
                             <svg
-                                className="w-3.5 h-3.5 text-[var(--text-secondary)]"
+                                className="h-3.5 w-3.5 text-[var(--text-secondary)]"
                                 viewBox="0 0 20 20"
                                 fill="none"
                                 stroke="currentColor"
@@ -62,9 +99,9 @@ export default function SourceCitations({
                             </svg>
                         </div>
                     </DisclosureButton>
-                    <DisclosurePanel className="px-5 pb-4">
-                        <div className="rounded-[10px] bg-[var(--surface-2)] border border-[var(--border)] p-3.5">
-                            <div className="text-[12px] leading-[1.6] text-[var(--text-secondary)]">
+                    <DisclosurePanel className="px-4 pb-4 sm:px-5">
+                        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+                            <div className="break-words text-[12px] leading-[1.6] text-[var(--text-secondary)]">
                                 “{item.snippet}”
                             </div>
                             <a
@@ -87,12 +124,8 @@ export default function SourceCitations({
             <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-[var(--text)]">
                 Source Citations
             </h2>
-            <p className="mt-2 text-[13px] leading-[1.6] text-[var(--text-secondary)]">
-                Every claim links to live evidence. Verify it yourself. Exact
-                URLs returned by search, never just summarized claims.
-            </p>
             {listedOn && (
-                <p className="mt-4 text-[13px] leading-[1.6] text-[var(--text-secondary)]">
+                <p className="mt-2 text-[13px] leading-[1.6] text-[var(--text-secondary)]">
                     Original listing:{" "}
                     <span className="font-medium text-[var(--text)]">
                         {listedOn}
@@ -103,7 +136,7 @@ export default function SourceCitations({
             )}
             {sources.length > 0 ? (
                 <>
-                    <ul className="mt-6 border border-[var(--border)] rounded-[12px] bg-[var(--surface)] divide-y divide-[var(--border)]">
+                    <ul className="mt-6 divide-y divide-[var(--border)] overflow-hidden rounded-[12px] border border-[var(--border)] bg-[var(--surface)]">
                         {sourceItems}
                     </ul>
                     <p className="mt-3 text-[12px] text-[var(--text-tertiary)]">

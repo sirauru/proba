@@ -22,6 +22,10 @@ type AuditFormProps = {
     status: AuditStatus;
     onSubmit: () => void;
     onCancel: () => void;
+    onReset: () => void;
+    inputLabel: string;
+    company: string;
+    role: string;
     error: string;
     isBlocked: boolean;
     stepDetails: string[];
@@ -32,18 +36,9 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
 /*
  * DOCU: Audit card with three input tabs and the submit button
  * @param {number} tabIndex - Selected tab, 0 URL, 1 text, 2 screenshot
- * @param {Function} onTabChange - Receives the new tab index
- * @param {string} url - Job URL value
- * @param {Function} onUrlChange - Receives the new URL value
- * @param {string} text - Pasted description value
- * @param {Function} onTextChange - Receives the new description value
  * @param {number} linkCount - Number of links captured from pasted page data
- * @param {Function} onLinksPasted - Receives the links found in pasted page data
- * @param {Screenshot[]} screenshots - Prepared screenshots, up to 3
- * @param {Function} onScreenshotsChange - Receives the new list after an image is added or removed
- * @param {string} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
- * @param {Function} onSubmit - Starts the audit
- * @param {Function} onCancel - Aborts the running audit
+ * @param {AuditStatus} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
+ * @param {string} inputLabel - Short line that says what was audited
  * @param {string} error - Message shown under the button, empty hides it
  * @param {boolean} isBlocked - True when the API reported a blocked platform
  * @param {string[]} stepDetails - Result text for each finished pipeline step
@@ -62,11 +57,23 @@ export default function AuditForm({
     status,
     onSubmit,
     onCancel,
+    onReset,
+    inputLabel,
+    company,
+    role,
     error,
     isBlocked,
     stepDetails,
 }: AuditFormProps) {
     const isBusy = status !== "idle" && status !== "done";
+    const isDone = status === "done";
+    let buttonLabel = "Audit this job";
+
+    if (isBusy) {
+        buttonLabel = "Auditing, please wait...";
+    } else if (isDone) {
+        buttonLabel = "Audit another job";
+    }
 
     function hasInput() {
         if (tabIndex === 0) {
@@ -104,6 +111,74 @@ export default function AuditForm({
             <div className="bg-[var(--surface)] border border-[var(--border)] rounded-[12px] overflow-hidden">
                 {isBusy ? (
                     <PipelineProgress status={status} details={stepDetails} />
+                ) : isDone ? (
+                    <div className="p-6">
+                        <div className="flex items-start gap-3">
+                            <div className="w-5 h-5 shrink-0 mt-0.5 rounded-full bg-green-600 text-white flex items-center justify-center">
+                                <svg
+                                    className="w-3 h-3"
+                                    viewBox="0 0 20 20"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M5 10.5l3.5 3.5L15 6.5" />
+                                </svg>
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <h2 className="text-[14px] font-medium text-[var(--text)]">
+                                    Audit complete
+                                </h2>
+                                <div className="mt-3">
+                                    <p className="text-[15px] font-semibold leading-[1.3] tracking-[-0.01em] text-[var(--text)] break-words">
+                                        {company || "Company not found"}
+                                    </p>
+                                    {role && (
+                                        <p className="mt-1 text-[13px] leading-[1.4] text-[var(--text-secondary)] break-words line-clamp-2">
+                                            {role}
+                                        </p>
+                                    )}
+                                    <p className="mt-3 flex items-center gap-1.5 text-[12px] text-[var(--text-tertiary)]">
+                                        <svg
+                                            className="w-3.5 h-3.5 shrink-0"
+                                            viewBox="0 0 20 20"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.6"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            {tabIndex === 0 && (
+                                                <>
+                                                    <path d="M8.5 11.5a3 3 0 004.2 0l2-2a3 3 0 00-4.2-4.2l-1 1" />
+                                                    <path d="M11.5 8.5a3 3 0 00-4.2 0l-2 2a3 3 0 004.2 4.2l1-1" />
+                                                </>
+                                            )}
+                                            {tabIndex === 1 && (
+                                                <>
+                                                    <path d="M6 3h6l3 3v11H6z" />
+                                                    <path d="M12 3v3h3" />
+                                                    <path d="M8 10h5M8 13h5" />
+                                                </>
+                                            )}
+                                            {tabIndex === 2 && (
+                                                <>
+                                                    <rect x="3" y="4" width="14" height="12" rx="2" />
+                                                    <circle cx="7.5" cy="8.5" r="1.2" />
+                                                    <path d="M3.5 14l4-3.5 3 2.5 2.5-2 3.5 3" />
+                                                </>
+                                            )}
+                                        </svg>
+                                        <span className="truncate">{inputLabel}</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 ) : (
                 <TabGroup selectedIndex={tabIndex} onChange={onTabChange}>
                     <TabList className="flex border-b border-[var(--border)] p-1.5 gap-1.5 bg-[var(--surface-2)]/50">
@@ -138,8 +213,8 @@ export default function AuditForm({
                 )}
                 <div className="border-t border-[var(--border)] p-4 bg-[var(--surface-2)]/40">
                     <button
-                        onClick={onSubmit}
-                        disabled={!hasInput() || isBusy}
+                        onClick={isDone ? onReset : onSubmit}
+                        disabled={!isDone && (!hasInput() || isBusy)}
                         className={`w-full h-[44px] rounded-[10px] bg-[var(--black)] text-white text-[14px] font-medium hover:bg-black transition-colors flex items-center justify-center gap-2 ${
                             isBusy
                                 ? "cursor-wait"
@@ -168,7 +243,7 @@ export default function AuditForm({
                                 />
                             </svg>
                         )}
-                        {isBusy ? "Auditing, please wait..." : "Audit this job"}
+                        {buttonLabel}
                     </button>
                     {isBusy && (
                         <button

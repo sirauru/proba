@@ -29,8 +29,6 @@ function hostOf(url: string): string {
 
 /*
  * DOCU: Checks if a search result talks about the company. Two name words must appear, or one when the name has only one.
- * @param {SearchResult} result - Search result with title and content
- * @param {string[]} tokens - Lowercase words of the company name
  * @returns {boolean} - True when the title or content holds enough of the name
  */
 function mentionsCompany(result: SearchResult, tokens: string[]): boolean {
@@ -45,8 +43,7 @@ const JOB_LIST_PAGE =
     /(\/q-[^/]*jobs|\/jobs?\/|\/jobs?$|-jobs(\.html|\/|$)|\/viewjob|\/job\/)/i;
 
 /*
- * DOCU: Detects job-listing pages on known job boards.
- * @param {string} url - Search result link
+ * DOCU: Detects job-listing pages on known job boards
  * @returns {boolean} - True for a listing page on a known job board
  */
 function isJobListing(url: string): boolean {
@@ -65,9 +62,8 @@ function isJobListing(url: string): boolean {
 const NOISE_HOSTS = ["tavily.com"];
 
 /*
- * DOCU: Excludes personal LinkedIn profiles and search-service pages.
- * @param {string} url - Search result link
- * @returns {boolean} - True for a source to drop
+ * DOCU: Excludes personal LinkedIn profiles and search-service pages
+ * @returns {boolean} - True when the source should be dropped
  */
 function isNoiseSource(url: string): boolean {
     try {
@@ -90,7 +86,18 @@ function isNoiseSource(url: string): boolean {
  * @returns {string} - Text on one line, cut to 280 characters
  */
 function toSnippet(content: string): string {
-    const clean = content.replace(/\s+/g, " ").trim();
+    const clean = content
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/(^|\s)#{1,6}\s+/g, " · ")
+        .replace(/[*`>]+/g, "")
+        .replace(/\s+/g, " ")
+        .replace(/\b1\.\s*5\s+2\.\s*4\s+3\.\s*3\s+4\.\s*2\s+5\.\s*1\b/g, "")
+        .replace(/\b\d\.\s+(?=\d(?:\.\d)?\s+out of)/g, "· ")
+        .replace(/(\d(?:\.\d)?) out of 5 stars for /g, "$1/5 for ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/^(·\s*)+/, "");
 
     return clean.length > SNIPPET_CHARS
         ? `${clean.slice(0, SNIPPET_CHARS).trimEnd()}...`
@@ -98,8 +105,7 @@ function toSnippet(content: string): string {
 }
 
 /*
- * DOCU: Finds scam warnings, employee reviews, and company careers pages.
- * @param {JobDetails} details - Company, role, email, and website from the post
+ * DOCU: Finds scam warnings, employee reviews, and company careers pages
  * @returns {Promise<Source[]>} - Up to 8 sources that mention the company, best match first, empty when none are found
  */
 export async function findEvidence(details: JobDetails): Promise<Source[]> {

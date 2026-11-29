@@ -14,8 +14,11 @@ import ExtractedEntities from "@/components/results/ExtractedEntities";
 import NextSteps from "@/components/results/NextSteps";
 import HowItWorksModal from "@/components/modals/HowItWorksModal";
 import { AuditRequestError, requestAudit } from "@/lib/auditClient";
+import { parseHttpUrl } from "@/lib/blockedPlatforms";
 import { MAX_LINKS } from "@/lib/clipboard";
 import { packScreenshots } from "@/lib/image";
+import { REPLAY_STEP_MS, describeReplay } from "@/lib/replay";
+import { clearSavedAudit, loadSavedAudit, saveAudit } from "@/lib/resultStore";
 import type {
     AuditEvent,
     AuditMode,
@@ -26,6 +29,33 @@ import type {
 
 const modes: AuditMode[] = ["url", "text", "screenshot"];
 
+/*
+ * DOCU: Waits for a number of milliseconds
+ * @param {number} ms - Time to wait
+ */
+function wait(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/*
+ * DOCU: Writes a short line that says what was audited, shown after the audit is done
+ * @param {number} tab - Tab used for the audit, 0 link, 1 text, 2 screenshots
+ * @param {string} value - Link or pasted text
+ * @param {number} shotCount - Number of screenshots
+ * @returns {string} - Site name of the link, Pasted text, or the screenshot count
+ */
+function describeInput(tab: number, value: string, shotCount: number): string {
+    if (tab === 2) {
+        return `${shotCount} ${shotCount === 1 ? "screenshot" : "screenshots"}`;
+    }
+
+    if (tab === 1) {
+        return "Pasted text";
+    }
+
+    return parseHttpUrl(value)?.hostname.replace(/^www\./, "") ?? "Job link";
+}
+
 export default function HomePage() {
     const [tabIndex, setTabIndex] = useState(0);
     const [url, setUrl] = useState("");
@@ -35,12 +65,27 @@ export default function HomePage() {
     const [status, setStatus] = useState<AuditStatus>("idle");
     const [stepDetails, setStepDetails] = useState<string[]>([]);
     const [result, setResult] = useState<AuditResponse | null>(null);
+    const [inputLabel, setInputLabel] = useState("");
     const [error, setError] = useState("");
     const [isBlocked, setIsBlocked] = useState(false);
     const [isHowOpen, setIsHowOpen] = useState(false);
 
     const resultsRef = useRef<HTMLElement>(null);
     const auditAbortRef = useRef<AbortController | null>(null);
+    const eventSeenRef = useRef(false);
+
+    useEffect(() => {
+        const saved = loadSavedAudit();
+
+        if (!saved) {
+            return;
+        }
+
+        setResult(saved.result);
+        setTabIndex(saved.tabIndex);
+        setInputLabel(saved.inputLabel);
+        setStatus("done");
+    }, []);
 
     useEffect(() => {
         if (status === "done") {
@@ -49,6 +94,8 @@ export default function HomePage() {
     }, [status]);
 
     function handleEvent(event: AuditEvent) {
+        eventSeenRef.current = true;
+
         if (event.type === "stage") {
             setStatus(event.stage);
         }
@@ -90,6 +137,7 @@ export default function HomePage() {
         const controller = new AbortController();
 
         auditAbortRef.current = controller;
+        eventSeenRef.current = false;
         setError("");
         setIsBlocked(false);
         setStepDetails([]);
@@ -106,8 +154,21 @@ export default function HomePage() {
                 controller.signal
             );
 
+            const finished =
+                eventSeenRef.current ||
+                (await replayProgress(response, controller.signal));
+
+            if (!finished) {
+                setStatus("idle");
+                return;
+            }
+
+            const label = describeInput(tabIndex, input, screenshots.length);
+
             setResult(response);
+            setInputLabel(label);
             setStatus("done");
+            saveAudit({ result: response, tabIndex, inputLabel: label });
         } catch (caught) {
             setStatus("idle");
 
@@ -126,6 +187,42 @@ export default function HomePage() {
         } finally {
             auditAbortRef.current = null;
         }
+    }
+
+    async function replayProgress(
+        response: AuditResponse,
+        signal: AbortSignal
+    ): Promise<boolean> {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            return true;
+        }
+
+        const lines = describeReplay(response);
+        const stages: AuditStatus[] = ["checking", "scanning", "synthesizing"];
+
+        for (let step = 0; step < REPLAY_STEP_MS.length; step++) {
+            await wait(REPLAY_STEP_MS[step]);
+
+            if (signal.aborted) {
+                return false;
+            }
+
+            if (step < lines.length) {
+                setStepDetails((previous) => {
+                    const next = [...previous];
+
+                    next[step] = lines[step];
+
+                    return next;
+                });
+            }
+
+            if (step < stages.length) {
+                setStatus(stages[step]);
+            }
+        }
+
+        return true;
     }
 
     function handleCancel() {
@@ -152,8 +249,11 @@ export default function HomePage() {
     }
 
     function handleReset() {
+        clearSavedAudit();
         setStatus("idle");
         setResult(null);
+        setInputLabel("");
+        setError("");
         setUrl("");
         setText("");
         setLinks([]);
@@ -183,6 +283,10 @@ export default function HomePage() {
                         status={status}
                         onSubmit={handleSubmit}
                         onCancel={handleCancel}
+                        onReset={handleReset}
+                        inputLabel={inputLabel}
+                        company={result?.details.company ?? ""}
+                        role={result?.details.role ?? ""}
                         error={error}
                         stepDetails={stepDetails}
                     />
@@ -190,7 +294,7 @@ export default function HomePage() {
                 {status === "done" && result && (
                     <section
                         ref={resultsRef}
-                        className="border-t border-[var(--border)]"
+                        className="scroll-mt-[64px] border-t border-[var(--border)]"
                     >
                         <div className="py-10 sm:py-14 grid lg:grid-cols-[minmax(0,1fr)_300px] gap-12">
                             <div className="min-w-0">
@@ -204,6 +308,23 @@ export default function HomePage() {
                                     analyzed={result.verdict.analyzed}
                                     listedOn={result.details.listedOn}
                                 />
+                                <div className="lg:hidden">
+                                    <div className="mt-8">
+                                        <ExtractedEntities
+                                            details={result.details}
+                                            domain={result.domainCheck.domain}
+                                            tabIndex={tabIndex}
+                                        />
+                                    </div>
+                                    <NextSteps
+                                        label={result.verdict.label}
+                                        listing={result.verdict.listing}
+                                        listedOn={result.details.listedOn}
+                                        isAgency={result.details.isAgency}
+                                        analyzed={result.verdict.analyzed}
+                                        className="mt-4"
+                                    />
+                                </div>
                                 <JobFactsCard facts={result.details.facts} />
                                 <DomainMismatchTable
                                     details={result.details}
@@ -215,14 +336,21 @@ export default function HomePage() {
                                 />
                                 <PipelineSteps />
                             </div>
-                            <div className="lg:sticky lg:top-[88px] self-start">
+                            <div className="hidden lg:block lg:sticky lg:top-[88px] self-start">
                                 <ExtractedEntities
                                     details={result.details}
                                     domain={result.domainCheck.domain}
                                     tabIndex={tabIndex}
-                                    onReset={handleReset}
                                 />
-                                <NextSteps label={result.verdict.label} />
+                                <div className="hidden lg:block">
+                                    <NextSteps
+                                        label={result.verdict.label}
+                                        listing={result.verdict.listing}
+                                        listedOn={result.details.listedOn}
+                                        isAgency={result.details.isAgency}
+                                        analyzed={result.verdict.analyzed}
+                                    />
+                                </div>
                             </div>
                         </div>
                     </section>

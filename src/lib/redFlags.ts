@@ -49,7 +49,7 @@ export function normalize(value: string): string {
 
 /*
  * DOCU: Checks if a value is one of the known sign types
- * @param {unknown} value - Type from the model reply
+ * @param {unknown} value - Type from the model reply, not checked yet
  * @returns {boolean} - True for a known type
  */
 function isFlagType(value: unknown): value is RedFlagType {
@@ -58,9 +58,8 @@ function isFlagType(value: unknown): value is RedFlagType {
 
 /*
  * DOCU: Checks that a quote has the words its sign type needs and is not a denial, such as "we never charge fees"
- * @param {RedFlagType} type - Sign type
  * @param {string} quote - Quote from the model reply
- * @returns {boolean} - True when the quote fits the type
+ * @returns {boolean} - True when the quote has the needed words and no denial, where denials are not allowed
  */
 function fitsType(type: RedFlagType, quote: string): boolean {
     const rule = QUOTE_RULES[type];

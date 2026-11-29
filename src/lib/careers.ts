@@ -36,8 +36,6 @@ function roleTokens(role: string): string[] {
 
 /*
  * DOCU: Checks if a search result talks about the role. Two title words must appear, or all of them when the title has fewer.
- * @param {SearchResult} result - Search result with title and content
- * @param {string[]} tokens - Meaningful words of the job title
  * @returns {boolean} - True when the title or content holds enough of the role words
  */
 function mentionsRole(
@@ -53,7 +51,6 @@ function mentionsRole(
 
 /*
  * DOCU: Checks if a result link belongs to the official domain, so a stray result from another site never counts
- * @param {SearchResult} result - Search result with its link
  * @param {string} domain - Registrable domain of the company site
  * @returns {boolean} - True when the link host reduces to the same registrable domain
  */
@@ -69,9 +66,7 @@ function isOnOfficialSite(result: { url: string }, domain: string): boolean {
 
 /*
  * DOCU: Checks known sources and the official domain for the role. Uses 1 credit; skipped without a role or domain.
- * @param {JobDetails} details - Company and role from the post
  * @param {string} officialDomain - Registrable domain taken from the web sources, empty when none matched the company
- * @param {Source[]} sources - Web sources already found
  * @returns {Promise<CareersCheck>} - found with the page link, not_found, or skipped
  */
 export async function checkCareers(

@@ -65,9 +65,7 @@ type LabelInput = {
 };
 
 /*
- * DOCU: Finds a source from the company's own website. The domain name must equal a brand name, with or without a suffix such as inc, so hiring-word lookalikes do not match.
- * @param {Source[]} sources - Web sources found for the company
- * @param {string} company - Company name from the post
+ * DOCU: Finds official sources whose domain matches the company brand, excluding hiring-word lookalikes.
  * @returns {string} - Registrable domain of the company site, empty when no source comes from it
  */
 export function findOfficialSite(sources: Source[], company: string): string {
@@ -97,7 +95,6 @@ export function findOfficialSite(sources: Source[], company: string): string {
 
 /*
  * DOCU: Checks if a link is a company profile or review page, not a job search page
- * @param {string} url - Source link
  * @returns {boolean} - True for paths such as /cmp/, /companies/, or /Reviews/
  */
 export function isProfilePage(url: string): boolean {
@@ -110,7 +107,6 @@ export function isProfilePage(url: string): boolean {
 
 /*
  * DOCU: Tags a source as the company's own site, a review profile, or other supporting research
- * @param {Source} source - Web source found for the company
  * @param {string} officialDomain - Registrable domain of the company site, empty when none was found
  * @returns {SourceKind} - official, profile, or other
  */
@@ -158,8 +154,8 @@ function countProfilePlatforms(sources: Source[], key: string): number {
 }
 
 /*
- * DOCU: Writes one readable finding for each scam sign found in the post, with its quote.
- * Signs read from a screenshot say so, since their quotes could not be checked against text.
+ * DOCU: Writes one finding per scam sign, with its quote.
+ * Signs read from a screenshot are tagged, since their quotes could not be checked against text.
  * @param {RedFlag[]} flags - Scam signs with their quotes
  * @returns {string[]} - One finding per sign
  */
@@ -173,7 +169,7 @@ function describeRedFlags(flags: RedFlag[]): string[] {
 
 /*
  * DOCU: Rates how well the company itself is confirmed
- * @param {CompanyInput} input - Scam reports, established result, official site, review site count, and job site profile
+ * @param {CompanyInput} input - Evidence signals for the company
  * @returns {CompanyStatus} - flagged, verified, partial, or unverified
  */
 function getCompanyStatus(input: CompanyInput): CompanyStatus {
@@ -218,11 +214,6 @@ function getListingStatus(
     return onBoard ? "listed" : "not_confirmed";
 }
 
-/*
- * DOCU: Writes the job site rating as one finding, with a note when the review count is small or unknown
- * @param {BoardProfile} profile - Rating and review count shown by the job site
- * @returns {string} - Readable rating line
- */
 function describeBoardRating(profile: BoardProfile): string {
     const { rating, reviewCount } = profile;
     const count =
@@ -243,7 +234,7 @@ function describeBoardRating(profile: BoardProfile): string {
 /*
  * DOCU: Picks the verdict label from fixed rules. Only strong evidence gives Likely scam.
  * Reviews and a thin online presence never change the label.
- * @param {LabelInput} input - Job details, domain check, sources, whether sources were analyzed, accusation count, and the established company result
+ * @param {LabelInput} input - Post details, domain check, and company evidence
  * @returns {VerdictLabel} - LIKELY_SCAM, SUSPICIOUS, LIKELY_LEGITIMATE, or UNVERIFIED
  */
 function determineLabel(input: LabelInput): VerdictLabel {
@@ -282,9 +273,8 @@ function determineLabel(input: LabelInput): VerdictLabel {
 }
 
 /*
- * DOCU: Builds the verdict label and the findings from fixed rules over the post, the domain checks, and the labeled web sources.
- * Findings are grouped by kind: verified facts, warning signs, things that could not be verified, and workplace reputation.
- * @param {AssessInput} input - Job details, domain check, source labels, careers check, sources, and whether the labels could be read
+ * DOCU: Builds the verdict and groups findings from the post, domain checks, and labeled web sources.
+ * @param {AssessInput} input - Post details, domain checks, and labeled web sources
  * @returns {Assessment} - Verdict label and the findings that explain it
  */
 export function assessAudit(input: AssessInput): Assessment {

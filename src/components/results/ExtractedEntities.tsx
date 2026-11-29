@@ -4,7 +4,6 @@ type ExtractedEntitiesProps = {
     details: JobDetails;
     domain: string;
     tabIndex: number;
-    onReset: () => void;
 };
 
 const inputTypes = ["Job URL", "Pasted Text", "Screenshot"];
@@ -12,17 +11,15 @@ const NOT_FOUND = "Not found";
 const boldValue = "text-[13px] font-medium text-[var(--text)] text-right";
 
 /*
- * DOCU: Sidebar card listing the entities pulled from the input, with a reset button
+ * DOCU: Sidebar card listing the entities pulled from the input
  * @param {JobDetails} details - Company, role, email, and website found in the post
  * @param {string} domain - Domain used for the checks, empty when none was found
  * @param {number} tabIndex - Tab used for the audit, picks the Input Type label
- * @param {Function} onReset - Clears the form and returns to the top of the page
  */
 export default function ExtractedEntities({
     details,
     domain,
     tabIndex,
-    onReset,
 }: ExtractedEntitiesProps) {
     const rows = [
         { label: "Company", value: details.company || NOT_FOUND, style: boldValue },
@@ -58,14 +55,6 @@ export default function ExtractedEntities({
                 </p>
             </div>
             <dl className="divide-y divide-[var(--border)]">{rowItems}</dl>
-            <div className="p-4 bg-[var(--surface-2)]/50 rounded-b-[12px]">
-                <button
-                    onClick={onReset}
-                    className="w-full h-9 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] text-[13px] font-medium text-[var(--text)] hover:border-[var(--border-strong)]"
-                >
-                    Audit another job
-                </button>
-            </div>
         </div>
     );
 }

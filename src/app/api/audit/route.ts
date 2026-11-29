@@ -31,7 +31,7 @@ function rejectInput(error: string): Response {
 }
 
 /*
- * DOCU: Checks the size of the input for its mode. Screenshots are counted, their content is checked later.
+ * DOCU: Checks input size by mode, counting screenshots without reading their content.
  * @param {AuditMode} mode - url, text, or screenshot
  * @param {string} input - Trimmed link, pasted text, or JSON list of screenshot data URLs
  * @returns {string} - Message safe to show to the visitor, empty when the size is fine
@@ -70,8 +70,7 @@ function checkInputSize(mode: AuditMode, input: string): string {
 }
 
 /*
- * DOCU: Runs a task and streams its events as one JSON line each, ending with a result or an error event.
- * Failures are logged with the request id. The input is never logged.
+ * DOCU: Streams task events as JSON lines, ending with a result or error. Logs failures by request ID, never input.
  * @param {string} requestId - Short id that ties the log lines of one request together
  * @param {(send: Send) => Promise<AuditResponse>} task - Work that reports progress through send and returns the audit result
  * @returns {Response} - Newline delimited JSON stream
@@ -132,7 +131,7 @@ function streamAudit(
 }
 
 /*
- * DOCU: Validates the request and the input size, answers from the cache when possible, applies the rate limits, and otherwise runs the audit
+ * DOCU: Validates the request, checks cache and rate limits, then runs the audit when needed.
  * @param {Request} request - JSON body shaped as { mode, input }
  * @returns {Promise<Response>} - 400 for bad input, 429 when a limit is reached, otherwise a stream of stage, detail, and then result or error events
  */

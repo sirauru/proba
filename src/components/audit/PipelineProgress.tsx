@@ -1,10 +1,35 @@
 import type { AuditStatus } from "@/types/audit";
+import ThoughtLine from "./ThoughtLine";
+import TypedText from "./TypedText";
 
 const stages: AuditStatus[] = [
     "extracting",
     "checking",
     "scanning",
     "synthesizing",
+];
+
+const THOUGHTS: string[][] = [
+    [
+        "Reading the company and job title...",
+        "Looking for an email or website...",
+        "Checking for requests for money...",
+    ],
+    [
+        "Looking up the website's age...",
+        "Comparing the site with the name...",
+        "Checking the email provider...",
+    ],
+    [
+        "Searching for scam reports...",
+        "Looking for employee reviews...",
+        "Checking the company's own site...",
+    ],
+    [
+        "Weighing the evidence...",
+        "Separating verified from unverified...",
+        "Writing the summary...",
+    ],
 ];
 
 const progressWidths: Record<string, string> = {
@@ -34,8 +59,7 @@ const steps = [
 ];
 
 /*
- * DOCU: Step list shown inside the audit card while the audit runs.
- * Steps appear one by one. Finished steps get a check and their result text, the running step gets a spinner.
+ * DOCU: Displays audit steps, with completed checks and a spinner for the running step.
  * @param {AuditStatus} status - Running stage, idle and done render nothing
  * @param {string[]} details - Result text for each finished step, by step number
  */
@@ -58,17 +82,33 @@ export default function PipelineProgress({
         return (
             <li
                 key={step.running}
-                className="flex items-center gap-3 text-[13px] animate-fade-in"
+                className="flex flex-wrap items-center gap-x-3 text-[13px] animate-fade-in"
             >
                 <div
                     className={`w-5 h-5 shrink-0 rounded-full border flex items-center justify-center text-[10px] ${
                         isDone
-                            ? "bg-[var(--black)] text-white border-[var(--black)]"
+                            ? "bg-green-600 text-white border-green-600 animate-check-pop motion-reduce:animate-none"
                             : "bg-[var(--surface-2)] border-[var(--border)]"
                     }`}
                 >
                     {isDone ? (
-                        "✓"
+                        <svg
+                            className="w-3 h-3"
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path
+                                className="animate-check-draw motion-reduce:animate-none"
+                                d="M5 10.5l3.5 3.5L15 6.5"
+                                pathLength="1"
+                                strokeDasharray="1"
+                            />
+                        </svg>
                     ) : (
                         <svg
                             className="w-3 h-3 animate-spin text-[var(--text-secondary)]"
@@ -92,14 +132,18 @@ export default function PipelineProgress({
                         </svg>
                     )}
                 </div>
-                <div className="min-w-0 text-[var(--text)]">
+                <div className="min-w-0 flex-1 text-[var(--text)]">
                     {isDone ? step.finished : step.running}{" "}
                     {isDone && details[index] && (
                         <span className="text-[var(--text-secondary)] break-words">
-                            {details[index]}
+                            <TypedText
+                                key={details[index]}
+                                text={details[index]}
+                            />
                         </span>
                     )}
                 </div>
+                {!isDone && <ThoughtLine lines={THOUGHTS[index]} />}
             </li>
         );
     });

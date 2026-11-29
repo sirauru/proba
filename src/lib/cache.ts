@@ -4,16 +4,14 @@ import { cleanJobUrl } from "./jina";
 import { getRedis } from "./redis";
 import type { AuditMode, AuditResponse } from "@/types/audit";
 
-const KEY_PREFIX = "audit:v23";
+const KEY_PREFIX = "audit:v25";
 const FULL_TTL_SECONDS = 24 * 60 * 60;
 const SHORT_TTL_SECONDS = 60 * 60;
 
 /*
  * DOCU: Builds the cache key for an audit input. Text ignores case and spacing, links ignore tracking parameters.
- * @param {AuditMode} mode - url, text, or screenshot
- * @param {string} input - Link, pasted text, or screenshot data URL
- * @param {string[]} links - Checked links captured from pasted page data, only used in text mode
- * @returns {string} - Key made of the mode and a SHA-256 hash of the cleaned input and links
+ * @param {string[]} links - Links captured from pasted page data, only used in text mode
+ * @returns {string} - Mode plus a SHA-256 hash of the cleaned input and links
  */
 export function buildCacheKey(
     mode: AuditMode,
@@ -41,7 +39,6 @@ export function buildCacheKey(
 
 /*
  * DOCU: Reads a saved audit result
- * @param {string} key - Cache key from buildCacheKey
  * @returns {Promise<AuditResponse | null>} - The saved result, or null when there is none or Redis is not available
  */
 export async function getCachedAudit(

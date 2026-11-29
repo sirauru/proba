@@ -133,8 +133,7 @@ async function loadFreeModels(): Promise<FreeModel[]> {
 }
 
 /*
- * DOCU: Builds the ordered list of models to try. Preferred models that are currently free come first,
- * then other free models, then the OpenRouter free router as the last option.
+ * DOCU: Builds the ordered list of models to try: preferred free models, other free models, then the free router
  * @param {boolean} needsImages - True to keep only models that accept images
  * @returns {Promise<string[]>} - Model IDs in the order they are tried
  */
@@ -164,11 +163,11 @@ async function pickModels(needsImages: boolean): Promise<string[]> {
 /*
  * DOCU: Sends a chat to one model and returns its reply
  * @param {string} model - OpenRouter model ID
- * @param {ChatMessage[]} messages - System and user messages
- * @param {string} apiKey - OpenRouter API key
+ * @param {string} apiKey - Key for the provider that url points to
  * @param {number} timeoutMs - Longest wait for this model in milliseconds
+ * @param {string} url - Chat endpoint, OpenRouter by default, or the Gemini endpoint
  * @returns {Promise<TryResult>} - Reply text, and whether a later retry may work
- * @throws {AuditError} - AI_FAILED when the key is rejected
+ * @throws {AuditError} - AI_FAILED when OpenRouter rejects the key
  */
 async function tryModel(
     model: string,
@@ -336,8 +335,6 @@ async function buildTargets(ids: string[], apiKey: string): Promise<Target[]> {
 
 /*
  * DOCU: Asks a small group of models at the same time and returns the first usable reply
- * @param {Target[]} wave - Models to ask together
- * @param {ChatMessage[]} messages - System and user messages
  * @param {(reply: string) => boolean} isUsable - Returns false to reject a reply
  * @param {number} remainingMs - Time left in the whole budget
  * @param {number} attemptMs - Longest wait for one model
@@ -385,7 +382,6 @@ function raceTargets(
 
 /*
  * DOCU: Sends chats in groups of three, using Gemini then OpenRouter free models, and returns the first usable reply.
- * @param {ChatMessage[]} messages - System and user messages
  * @param {(reply: string) => boolean} isUsable - Returns false to reject a reply and move on
  * @param {number} budgetMs - Total time allowed across all groups in milliseconds
  * @param {number} attemptMs - Longest wait for one model in milliseconds

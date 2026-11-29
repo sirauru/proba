@@ -32,8 +32,8 @@ export type LabeledEvidence = {
 };
 
 /*
- * DOCU: Turns any value into a known label, using neutral for anything else
- * @param {unknown} value - Label from the model reply
+ * DOCU: Turns a value from the model reply into a known label
+ * @param {unknown} value - Label from the model reply, not checked yet
  * @returns {EvidenceLabel} - The label when it is known, neutral otherwise
  */
 function toLabel(value: unknown): EvidenceLabel {
@@ -44,7 +44,7 @@ function toLabel(value: unknown): EvidenceLabel {
 
 /*
  * DOCU: Checks that a model reply holds one label for each result
- * @param {string} reply - Model reply
+ * @param {string} reply - Raw model text, may not be valid JSON
  * @param {number} count - Number of results sent to the model
  * @returns {boolean} - True when the reply has a labels list of the right length
  */
@@ -63,9 +63,8 @@ function hasLabels(reply: string, count: number): boolean {
 /*
  * DOCU: Asks the AI to label each web source and summarize what the sources show about the company
  * @param {string} company - Company name from the job post
- * @param {Source[]} sources - Web sources found for the company
  * @param {number} budgetMs - Time left for the AI call in milliseconds
- * @returns {Promise<LabeledEvidence | null>} - One label per source with a short summary, or null when no model gave a usable answer or the time left is too short
+ * @returns {Promise<LabeledEvidence | null>} - One label per source plus a summary, null when the call fails or the time left is too short
  */
 export async function labelSources(
     company: string,
