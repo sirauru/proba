@@ -1,7 +1,13 @@
 {
   "name": "proba",
   "version": "1.0.0",
-  "description": "",
+  "private": true,
+  "description": "Job scam checker that audits a job link, text, or screenshots and returns a verdict with sources.",
+  "homepage": "https://proba-site.vercel.app/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sirauru/proba.git"
+  },
   "main": "tailwind.config.js",
   "scripts": {
     "dev": "next dev",

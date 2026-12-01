@@ -11,7 +11,7 @@ Paste a job link, text, or screenshot. Proba checks scam reports, employee revie
 ![Upstash](https://img.shields.io/badge/Upstash_Redis-00e9a3?style=flat-square&logo=upstash&logoColor=black)
 ![Gemini](https://img.shields.io/badge/Gemini_API-8e75b2?style=flat-square&logo=googlegemini&logoColor=white)
 
-[![Live](https://img.shields.io/badge/Live-proba--jcs.vercel.app-22d3ee?style=for-the-badge&logo=vercel&logoColor=white)](https://proba-jcs.vercel.app)
+[![Live](https://img.shields.io/badge/Live-proba--site.vercel.app-22d3ee?style=for-the-badge&logo=vercel&logoColor=white)](https://proba-site.vercel.app/)
 
 </div>
 
@@ -21,7 +21,7 @@ Paste a job link, text, or screenshot. Proba checks scam reports, employee revie
 
 ## What it is
 
-A job verification tool that helps applicants assess whether a job opportunity is legitimate before applying, sharing personal information, or making payments. Submit a job link, description, or screenshot to receive a clear risk assessment backed by supporting evidence. Every finding includes source links so users can independently verify the results.
+A job verification tool that helps applicants assess whether a job opportunity is legitimate before applying, sharing personal information, or making payments. Submit a job link, description, or screenshot to receive a clear risk assessment backed by supporting evidence. Findings from the web include source links so users can independently verify them.
 
 ![Audit result](docs/result.webp)
 
@@ -78,8 +78,6 @@ Facebook and Instagram links are caught early, and the app asks for pasted text 
 - AI fallback across Gemini and OpenRouter free models, with time limits and cooldowns for failing models
 - Job details table, domain table, expandable source citations, and a next steps panel
 - Tooltips on every status icon, and reduced motion respected
-- Open Graph image, canonical URL, `robots.txt`, `sitemap.xml`, and JSON-LD
-- Security headers, with `noindex` on the audit API
 
 ## Routes
 
@@ -90,6 +88,20 @@ Facebook and Instagram links are caught early, and the app asks for pasted text 
 | `/sitemap.xml` | Sitemap |
 | `/robots.txt` | Crawler rules, with the API blocked |
 | `/opengraph-image` | Generated share image for link previews |
+
+## SEO
+
+| Item | Details |
+| --- | --- |
+| Page meta | Title, description, keywords, and a canonical URL on the homepage |
+| Social | Open Graph and Twitter card tags, with a generated 1200 x 630 share image |
+| Structured data | JSON-LD `WebSite` and `WebApplication` on the homepage |
+| Crawlers | `robots.txt` allows the site, blocks `/api/`, and links the sitemap; `sitemap.xml` lists the homepage |
+| Noindex | The audit API, through an `X-Robots-Tag` header |
+| Search Console | Optional verification tag, set with `GOOGLE_SITE_VERIFICATION` |
+| Security headers | `nosniff`, `DENY` frame policy, `strict-origin-when-cross-origin` referrer policy, and camera, microphone, and geolocation disabled; the `X-Powered-By` header is removed |
+
+Canonical, Open Graph, sitemap, and robots URLs are built from `SITE_URL`, then the Vercel production host, then `localhost`.
 
 ## Limits
 
@@ -128,7 +140,7 @@ Links, text, and screenshots are processed to run the audit and may be kept brie
 Requirements: Node.js 20 or newer and npm.
 
 ```bash
-git clone https://github.com/sirauru/Proba.git
+git clone https://github.com/sirauru/proba.git
 cd proba
 npm install
 ```
