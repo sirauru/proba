@@ -17,6 +17,7 @@ import { AuditRequestError, requestAudit } from "@/lib/auditClient";
 import { parseHttpUrl } from "@/lib/blockedPlatforms";
 import { MAX_LINKS } from "@/lib/clipboard";
 import { packScreenshots } from "@/lib/image";
+import { fetchLimits } from "@/lib/limitsClient";
 import { REPLAY_STEP_MS, describeReplay } from "@/lib/replay";
 import { clearSavedAudit, loadSavedAudit, saveAudit } from "@/lib/resultStore";
 import type {
@@ -24,6 +25,7 @@ import type {
     AuditMode,
     AuditResponse,
     AuditStatus,
+    LimitStatus,
     Screenshot,
 } from "@/types/audit";
 
@@ -56,6 +58,21 @@ function describeInput(tab: number, value: string, shotCount: number): string {
     return parseHttpUrl(value)?.hostname.replace(/^www\./, "") ?? "Job link";
 }
 
+/*
+ * DOCU: Picks the domain shown in the sidebar, the post's own or the company site found online
+ * @param {AuditResponse} result - Finished audit
+ * @returns {string} - Domain, with "(found online)" when it came from the search, empty when none
+ */
+function foundDomain(result: AuditResponse): string {
+    const { domainCheck, siteCheck } = result;
+
+    if (domainCheck.domain) {
+        return domainCheck.domain;
+    }
+
+    return siteCheck.domain ? `${siteCheck.domain} (found online)` : "";
+}
+
 export default function HomePage() {
     const [tabIndex, setTabIndex] = useState(0);
     const [url, setUrl] = useState("");
@@ -66,6 +83,7 @@ export default function HomePage() {
     const [stepDetails, setStepDetails] = useState<string[]>([]);
     const [result, setResult] = useState<AuditResponse | null>(null);
     const [inputLabel, setInputLabel] = useState("");
+    const [limits, setLimits] = useState<LimitStatus | null>(null);
     const [error, setError] = useState("");
     const [isBlocked, setIsBlocked] = useState(false);
     const [isHowOpen, setIsHowOpen] = useState(false);
@@ -73,6 +91,19 @@ export default function HomePage() {
     const resultsRef = useRef<HTMLElement>(null);
     const auditAbortRef = useRef<AbortController | null>(null);
     const eventSeenRef = useRef(false);
+
+    useEffect(() => {
+        function refresh() {
+            if (document.visibilityState === "visible") {
+                fetchLimits().then(setLimits);
+            }
+        }
+
+        refresh();
+        document.addEventListener("visibilitychange", refresh);
+
+        return () => document.removeEventListener("visibilitychange", refresh);
+    }, []);
 
     useEffect(() => {
         const saved = loadSavedAudit();
@@ -204,6 +235,7 @@ export default function HomePage() {
             );
         } finally {
             auditAbortRef.current = null;
+            fetchLimits().then(setLimits);
         }
     }
 
@@ -303,6 +335,7 @@ export default function HomePage() {
                         onCancel={handleCancel}
                         onReset={handleReset}
                         inputLabel={inputLabel}
+                        limits={limits}
                         company={result?.details.company ?? ""}
                         role={result?.details.role ?? ""}
                         error={error}
@@ -330,7 +363,7 @@ export default function HomePage() {
                                     <div className="mt-8">
                                         <ExtractedEntities
                                             details={result.details}
-                                            domain={result.domainCheck.domain}
+                                            domain={foundDomain(result)}
                                             tabIndex={tabIndex}
                                         />
                                     </div>
@@ -347,6 +380,7 @@ export default function HomePage() {
                                 <DomainMismatchTable
                                     details={result.details}
                                     check={result.domainCheck}
+                                    siteCheck={result.siteCheck}
                                 />
                                 <SourceCitations
                                     sources={result.sources}
@@ -357,7 +391,7 @@ export default function HomePage() {
                             <div className="hidden lg:block lg:sticky lg:top-[88px] self-start">
                                 <ExtractedEntities
                                     details={result.details}
-                                    domain={result.domainCheck.domain}
+                                    domain={foundDomain(result)}
                                     tabIndex={tabIndex}
                                 />
                                 <div className="hidden lg:block">

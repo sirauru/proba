@@ -425,7 +425,7 @@ export function assessAudit(input: AssessInput): Assessment {
         if (established) {
             add(
                 "verified",
-                `${details.company} has its own website (${officialSite}) and profiles on ${platforms} review sites`
+                `${details.company} has its own website (${officialSite}) and ${platforms === 1 ? "a profile on 1 review site" : `profiles on ${platforms} review sites`}`
             );
         }
 

@@ -13,11 +13,34 @@ const TRACKING_PARAM =
     /^(utm_|ref$|origin$|pos$|sol$|trk|tracking|fbclid$|gclid$)/i;
 
 /*
+ * DOCU: Turns a LinkedIn search or collection link into the job's own page, using the currentJobId in the link
+ * @param {URL} url - Parsed job link
+ * @returns {string} - Direct job link, empty when the link is not a LinkedIn link with a valid job number
+ */
+function directLinkedInJob(url: URL): string {
+    const host = url.hostname.toLowerCase();
+    const id = url.searchParams.get("currentJobId") ?? "";
+    const isLinkedIn = host === "linkedin.com" || host.endsWith(".linkedin.com");
+
+    if (!isLinkedIn || url.pathname.startsWith("/jobs/view/")) {
+        return "";
+    }
+
+    return /^\d{6,15}$/.test(id) ? `https://www.linkedin.com/jobs/view/${id}/` : "";
+}
+
+/*
  * DOCU: Removes the hash and tracking parameters from a job link, so the reader gets a stable address
  * @param {URL} url - Parsed job link
  * @returns {string} - Link without hash and tracking parameters
  */
 export function cleanJobUrl(url: URL): string {
+    const direct = directLinkedInJob(url);
+
+    if (direct) {
+        return direct;
+    }
+
     const cleaned = new URL(url.href);
 
     cleaned.hash = "";

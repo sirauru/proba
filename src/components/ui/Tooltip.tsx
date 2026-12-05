@@ -33,7 +33,7 @@ export default function Tooltip({ text, children }: TooltipProps) {
             <span
                 id={id}
                 role="tooltip"
-                className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 w-max max-w-[240px] rounded-[8px] bg-[var(--black)] px-3 py-2 text-left text-[12px] font-normal leading-[1.4] text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+                className="pointer-events-none select-none absolute bottom-full left-0 z-20 mb-2 w-max max-w-[240px] rounded-[8px] bg-[var(--black)] px-3 py-2 text-left text-[12px] font-normal leading-[1.4] text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
             >
                 {text}
             </span>

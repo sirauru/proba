@@ -5,8 +5,9 @@ import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import UrlPanel from "./UrlPanel";
 import TextPanel from "./TextPanel";
 import ScreenshotPanel from "./ScreenshotPanel";
+import AuditsLeft from "./AuditsLeft";
 import PipelineProgress from "./PipelineProgress";
-import type { AuditStatus, Screenshot } from "@/types/audit";
+import type { AuditStatus, LimitStatus, Screenshot } from "@/types/audit";
 
 type AuditFormProps = {
     tabIndex: number;
@@ -24,6 +25,7 @@ type AuditFormProps = {
     onCancel: () => void;
     onReset: () => void;
     inputLabel: string;
+    limits: LimitStatus | null;
     company: string;
     role: string;
     error: string;
@@ -39,6 +41,7 @@ const tabLabels = ["Job URL", "Paste Text", "Screenshot"];
  * @param {number} linkCount - Number of links captured from pasted page data
  * @param {AuditStatus} status - Pipeline status, idle, extracting, checking, scanning, synthesizing, or done
  * @param {string} inputLabel - Short line that says what was audited
+ * @param {LimitStatus | null} limits - Audits left today, null hides the notice
  * @param {string} error - Message shown under the button, empty hides it
  * @param {boolean} isBlocked - True when the API reported a blocked platform
  * @param {string[]} stepDetails - Result text for each finished pipeline step
@@ -59,6 +62,7 @@ export default function AuditForm({
     onCancel,
     onReset,
     inputLabel,
+    limits,
     company,
     role,
     error,
@@ -261,6 +265,7 @@ export default function AuditForm({
                             Cancel
                         </button>
                     )}
+                    <AuditsLeft status={limits} />
                     <p className="mt-2.5 text-center text-[11px] text-[var(--text-tertiary)]">
                         Takes about 10 to 30 seconds. No signup required.
                     </p>

@@ -22,6 +22,7 @@ export default function ThoughtLine({ lines }: ThoughtLineProps) {
             window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
     const text = lines[lineIndex] ?? "";
+    const isLast = lineIndex >= lines.length - 1;
 
     useEffect(() => {
         if (reduced || lines.length === 0) {
@@ -37,13 +38,17 @@ export default function ThoughtLine({ lines }: ThoughtLineProps) {
             return () => clearTimeout(typing);
         }
 
+        if (isLast) {
+            return;
+        }
+
         const holding = setTimeout(() => {
-            setLineIndex((index) => (index + 1) % lines.length);
+            setLineIndex((index) => index + 1);
             setShown(0);
         }, HOLD_MS);
 
         return () => clearTimeout(holding);
-    }, [reduced, lines, text, shown]);
+    }, [reduced, lines, text, shown, isLast]);
 
     if (reduced) {
         return (

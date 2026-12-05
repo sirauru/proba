@@ -10,6 +10,7 @@ const REVIEW_DOMAINS = [
     "jobstreet.com",
 ];
 const MAX_SOURCES = 8;
+const MAX_PER_HOST = 2;
 const SNIPPET_CHARS = 280;
 const BLOCK_PAGE_TITLE =
     /just a moment|attention required|access denied|are you (a )?human|verify you are|403 forbidden|captcha/i;
@@ -132,6 +133,7 @@ export async function findEvidence(details: JobDetails): Promise<Source[]> {
         ...[...scamResults, ...reviewResults].sort((a, b) => b.score - a.score),
     ];
     const seen = new Set<string>();
+    const perHost = new Map<string, number>();
     const sources: Source[] = [];
 
     for (const result of ranked) {
@@ -140,12 +142,14 @@ export async function findEvidence(details: JobDetails): Promise<Source[]> {
             BLOCK_PAGE_TITLE.test(result.title) ||
             isJobListing(result.url) ||
             isNoiseSource(result.url) ||
+            (perHost.get(hostOf(result.url)) ?? 0) >= MAX_PER_HOST ||
             !mentionsCompany(result, tokens)
         ) {
             continue;
         }
 
         seen.add(result.url);
+        perHost.set(hostOf(result.url), (perHost.get(hostOf(result.url)) ?? 0) + 1);
         sources.push({
             title: result.title,
             url: result.url,

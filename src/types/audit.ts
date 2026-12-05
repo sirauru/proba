@@ -26,6 +26,14 @@ export type AuditRecord = {
     };
 };
 
+export type LimitStatus = {
+  visitorLeft: number;
+  visitorLimit: number;
+  siteLeft: number;
+  siteLimit: number;
+  resetAt: number;
+};
+
 export type AuditMode = "url" | "text" | "screenshot";
 
 export type AuditRequest = {
